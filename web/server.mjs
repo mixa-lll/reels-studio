@@ -228,6 +228,19 @@ function uniquePath(dir, name) {
   for (let i = 2; existsSync(path); i++) path = join(dir, name.replace(/(\.[^.]*)?$/, ` (${i})$1`));
   return path;
 }
+// The browser runs on this very computer (localhost, not the relay or a tunnel, which add x-forwarded-*):
+// then a source can be picked from the disk by its path instead of being sent through the browser.
+const isLocalReq = (req) => process.platform === 'darwin' && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
+  && !Object.keys(req.headers).some((h) => h.startsWith('x-forwarded') || h.startsWith('cf-'))
+  && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '');
+// macOS's own «choose file» window on this computer; resolves to the picked paths ([] if cancelled).
+const chooseFiles = (prompt) => new Promise((ok) => {
+  const script = `activate\nset fs to choose file with prompt ${JSON.stringify(prompt)} with multiple selections allowed\nset out to ""\nrepeat with f in fs\nset out to out & POSIX path of f & linefeed\nend repeat\nreturn out`;
+  const c = spawn('osascript', ['-e', script], {stdio: ['ignore', 'pipe', 'ignore']});
+  let out = '';
+  c.stdout.on('data', (d) => (out += d));
+  c.on('close', () => ok(out.split('\n').map((x) => x.trim()).filter(Boolean)));
+});
 
 // ---------- storage policy ----------
 
@@ -886,7 +899,7 @@ createServer(async (req, res) => {
     // A test account's person sees only that project; real people do not see test accounts.
     const mine = projects().filter((x) => me.isOwner || (me.project ? x.slug === me.project : !x.test));
     const pp = mine.some((x) => x.slug === p) ? p : mine[0]?.slug || 'main';
-    return json(200, {me: {name: me.name, role: isEditor(me) ? 'editor' : 'member', isOwner: !!me.isOwner, deputyUntil: me.deputyUntil || null, onCamera: !!me.onCamera, test: !!me.test},
+    return json(200, {me: {name: me.name, role: isEditor(me) ? 'editor' : 'member', isOwner: !!me.isOwner, deputyUntil: me.deputyUntil || null, onCamera: !!me.onCamera, test: !!me.test, local: isLocalReq(req)},
       team: peopleOf(a, pp).length, projects: mine, project: pp, plan: planAccess(projectSettings(pp)), test: isTestProject(pp),
       modules: projectSettings(pp).modules || {}, bot: botUsername()});
   }
@@ -1825,6 +1838,27 @@ createServer(async (req, res) => {
     if (!chatKey(k) || jobOf(p, k)) return json(400, {});
     for (const ext of ['jsonl', 'json']) rmSync(chatFile(p, k, ext), {force: true});
     return json(200, {});
+  }
+  // A source from this computer's disk, no upload (only when the browser is on it): macOS's file
+  // window, then an APFS clone into the same place an upload goes — instant, takes no extra space.
+  if (req.method === 'POST' && url.pathname === '/api/pick') {
+    if (!can('editor') || !isLocalReq(req)) return json(403, {});
+    const reel = url.searchParams.get('reel');
+    const rdir = (reel && reelDir(p, reel)) || postDir(studio, url.searchParams.get('post'));
+    const dir = rdir ? join(rdir, 'sources') : join(studio, 'inbox', new Date().toISOString().slice(0, 10));
+    const files = [];
+    for (const src of await chooseFiles(rdir ? 'Исходники — в материалы' : 'Файлы для студии')) {
+      if (!existsSync(src) || !statSync(src).isFile()) continue;
+      mkdirSync(dir, {recursive: true});
+      const path = uniquePath(dir, rdir ? cleanName(src) : `web-${Date.now()}-${cleanName(src)}`);
+      // cp -c clones (Node's FICLONE copies in full on macOS); another disk — a plain copy.
+      try { if (spawnSync('cp', ['-c', src, path]).status !== 0) copyFileSync(src, path); } catch (e) { return json(500, {error: `${basename(src)}: ${e.code === 'ENOSPC' ? 'на диске нет места' : e.message}`, files}); }
+      mkdirSync(join(studio, 'inbox'), {recursive: true});
+      appendFileSync(join(studio, 'inbox', 'history.md'), `- ${new Date().toISOString()} (web, ${me.name}${rdir ? `, reel ${reel}` : ''}, from disk ${src}) ${path}\n`);
+      log(me.name, `взял с диска ${basename(path)}${rdir ? ` в рилс ${reel}` : ''}`);
+      files.push({path, name: basename(path), url: mediaUrl(path), size: statSync(path).size});
+    }
+    return json(200, {files});
   }
   // Raw upload: the body is the file, ?name= its name. With ?reel= it goes to that reel's
   // materials (sources/), otherwise to the project's inbox, as in the bot.
