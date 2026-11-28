@@ -1651,7 +1651,12 @@ function chatBox(key, {onDone, onRebind} = {}) {
     const add = (list) => { picked.push(...list); showPicked(); ta.focus(); };
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; });
-    clip.onclick = () => file.click();
+    // On this computer the clip opens macOS's own window: the file is taken from the disk, not uploaded.
+    clip.onclick = async () => {
+      if (!ME?.local) return file.click();
+      const toReel = !key.startsWith('_') && !key.startsWith('new-') ? `&reel=${encodeURIComponent(key)}` : '';
+      try { add((await pickLocal(toReel)).map((u) => ({name: u.name, size: u.size, done: u}))); } catch (err) { toast(err.message); }
+    };
     file.onchange = () => { add([...file.files]); file.value = ''; };
     // Files dropped anywhere on the chat are attached like the clip does.
     el.classList.add('dropzone');
@@ -1720,9 +1725,9 @@ function chatBox(key, {onDone, onRebind} = {}) {
       const loading = (t) => (was ? toast(t) : setBusy(true, t));
       try {
         for (const f of files) {
-          loading(`Загружаю ${f.name}…`);
+          if (!f.done) loading(`Загружаю ${f.name}…`);
           const toReel = !key.startsWith('_') && !key.startsWith('new-') ? `&reel=${encodeURIComponent(key)}` : '';
-          const u = await uploadFile(f, toReel, (i, n) => n > 1 && !was && setBusy(true, `Загружаю ${f.name}… ${Math.round(i / n * 100)}%`));
+          const u = f.done || await uploadFile(f, toReel, (i, n) => n > 1 && !was && setBusy(true, `Загружаю ${f.name}… ${Math.round(i / n * 100)}%`));
           parts.push(`(attached file → ${u.path})`);
           if (u.digest) parts.push(`(Telegram export «${u.digest.name}», ${u.digest.count} messages unpacked → ${u.digest.path}; ${u.digest.photos} photos it links are in photos/ beside it — open them to see the design)`);
           shown.push('📎 ' + f.name + (u.digest ? ` · выгрузка Telegram: ${u.digest.count} сообщ., ${u.digest.photos} фото` : ''));
@@ -2454,6 +2459,14 @@ async function vReel(id, tab) {
   if (pending) { sessionStorage.removeItem('firstMsg:' + id); const {text, shown} = JSON.parse(pending); await box.ready; box.say(text, shown); }
 }
 
+// On this very computer (localhost): macOS's file window on the server side, the files are cloned
+// straight into place — nothing goes through the browser. [] if cancelled; throws with a reason.
+async function pickLocal(query) {
+  const r = await fetch(`/api/pick?project=${encodeURIComponent(P)}${query}`, {method: 'POST'}).catch(() => null);
+  const d = await r?.json().catch(() => null);
+  if (!r?.ok) throw new Error(d?.error || 'Не получилось взять файлы с диска');
+  return d.files;
+}
 // Uploads one file in 32 MB parts (Cloudflare takes ≤100 MB per request); throws with a reason.
 async function uploadFile(f, query, onPart) {
   const size = 32 * 1024 * 1024, parts = Math.max(1, Math.ceil(f.size / size));
@@ -3406,7 +3419,7 @@ async function reelFiles(id, data) {
       <div class="grid4 lbl" style="border-top: 0"><span>Сцена</span><span>Что нужно</span><span>Что есть</span><span>Статус</span></div>
       ${sc.map((x, i) => `<div class="grid4"><b style="font-weight: 600">${i + 1} · ${esc(x.name || '')}</b><span class="muted">${esc(x.need || x.screen || '')}</span><span class="small muted">${esc(x.have || '—')}</span><span class="st" style="color: ${stColor(x.status)}">${esc(x.status || 'нужно')}</span></div>`).join('')}</section>`
       : canEdit() ? '<p class="small muted">Что снять по сценам, Claude соберёт в шот-лист. <button type="button" class="btn" id="shotList" style="margin-left: 6px">Составить шот-лист</button></p>' : ''}
-    ${canEdit() ? `<label class="drop" id="drop"><input type="file" multiple hidden id="up"><b style="color: var(--ink); font-weight: 600">Перетащи сюда референсы, исходники, музыку</b><br><span class="small">или нажми, чтобы выбрать файлы · они попадут в материалы этого рилса, Claude их увидит</span></label>` : ''}
+    ${canEdit() ? `<label class="drop" id="drop"><input type="file" multiple hidden id="up"><b style="color: var(--ink); font-weight: 600">Перетащи сюда референсы, исходники, музыку</b><br><span class="small">или нажми, чтобы выбрать файлы · они попадут в материалы этого рилса, Claude их увидит</span></label>${ME?.local ? '<p class="small muted" style="margin: -6px 0 18px"><button type="button" class="btn" id="pickLocal">Выбрать на этом Mac</button> — без загрузки: файл сразу в материалах и не занимает места второй раз</p>' : ''}` : ''}
     <section><div class="row" style="justify-content: space-between; margin-bottom: 10px"><h2>Материалы</h2><span class="small muted" id="srcInfo"></span></div><div class="fgrid" id="src"></div></section>
     <section><div class="row" style="justify-content: space-between; margin-bottom: 10px"><h2>Итог и версии</h2><span class="small muted">старые версии сжимаются по правилам хранения</span></div><div class="fgrid" id="res"></div></section>
   </div>`;
@@ -3432,6 +3445,12 @@ async function reelFiles(id, data) {
     if (done) toast(`Загружено: ${done}${done < files.length ? ` из ${files.length}` : ''}`);
     load();
   }
+  $('#pickLocal')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { const got = await pickLocal(`&reel=${encodeURIComponent(id)}`); if (got.length) toast(`Добавлено: ${got.length}`); } catch (err) { toast(err.message); }
+    e.target.disabled = false;
+    load();
+  });
   $('#buildCopy')?.addEventListener('click', () => chatOf().say(bo.prompt, `Собери v1 по образцу ${bo.from.slice(0, 2)}`));
   const it = ITEMS?.items.find((y) => y.ref?.kind === 'reel' && y.ref.id === id);
   setFoot({note: sx ? `Снято ${sxNeed.filter((x) => x.done).length} из ${sxNeed.length}. В «Сборку» можно идти и так — недостающее доснимается потом.` : 'Загрузите исходники — или сразу к сборке.', back: sx ? {label: '← К виду', href: `#/reel/${id}/look`} : null,
