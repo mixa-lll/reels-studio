@@ -1360,7 +1360,7 @@ function deviceChip() {
   return `<div class="devw"><button type="button" class="dev" data-devbtn aria-haspopup="true" aria-expanded="false" title="Этот компьютер"><i></i>${esc(DEVICE.name)}${others.length ? '<span class="chev">▾</span>' : ''}</button></div>`
     + `<template data-devmenu><div class="devm" role="menu"><p>Работа идёт на компьютере, с которого открыта студия.</p>
       ${(DEVICES || []).map((d) => d.node === DEVICE.node ? `<a class="on" role="menuitem" href="#" data-devclose><i></i>${esc(d.name)}<small>этот</small></a>` : `<a role="menuitem" href="${devHref(d.node)}" class="${d.online ? '' : 'off'}"><i></i>${esc(d.name)}<small>${d.online ? 'на связи' : 'спит'}</small></a>`).join('')}
-      <p>${esc(syncLine)}</p></div></template>`;
+      <p>${esc(syncLine)}</p>${sy?.repo && canEdit() ? '<button type="button" class="ln-btn s" data-syncnow style="margin: 0 6px 6px" title="Забрать правки с других компьютеров и отправить свои — не дожидаясь минуты">↻ Обновить студию</button>' : ''}</div></template>`;
 }
 function wireDevice(host) {
   const btn = host.querySelector('[data-devbtn]');
@@ -1374,6 +1374,15 @@ function wireDevice(host) {
     btn.parentElement.append(m);
     btn.setAttribute('aria-expanded', 'true');
     m.querySelector('[data-devclose]')?.addEventListener('click', (ev) => { ev.preventDefault(); m.remove(); });
+    // «Обновить студию»: sync now (pull the other computers' edits, push ours), then redraw the page.
+    m.querySelector('[data-syncnow]')?.addEventListener('click', async (ev) => {
+      const b = ev.currentTarget;
+      b.disabled = true; b.textContent = 'Синхронизирую…';
+      const r = await post('/api/sync', {}).catch(() => null);
+      m.remove();
+      toast(!r ? 'Студия не ответила' : r.error ? `Не получилось: ${r.error}` : 'Студия обновлена');
+      DEV_AT = 0; REEL_CACHE.clear(); await drawDevice(); route();
+    });
   };
 }
 document.addEventListener('click', (e) => { if (!e.target.closest('.devm')) document.querySelectorAll('.devm').forEach((m) => m.remove()); });
