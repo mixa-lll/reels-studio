@@ -764,7 +764,7 @@ const buildFromApp = (p, r, text, shown, who) => {
 };
 const miniApp = makeApp({BOT, PROJECTS, PAGE: () => readFileSync(APP_PAGE, 'utf8'), access, saveAccess, logFile: () => LOG, sandboxPaths: {projects: PROJECTS, access: ACCESS, starter: join(BOT, 'starter'), chats: CHATS, outbox: OUTBOX, log: LOG, botState: join(BOT, 'data', 'state.json')}, reels, log, reelDir, build: buildFromApp, chat: {history, meta: chatMeta}, busy: (p, k) => ({self: !!jobOf(p, k), full: full()})});
 
-createServer(async (req, res) => {
+const handle = async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const json = (code, b) => { res.writeHead(code, {'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(b)); };
   const go = (to, set) => { res.writeHead(302, {location: to, ...(set ? {'set-cookie': set} : {})}); res.end(); };
@@ -2077,7 +2077,14 @@ createServer(async (req, res) => {
     return sendFile(req, res, f, url.searchParams.has('dl') ? {'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(f))}`} : keep);
   }
   res.writeHead(404).end();
-}).listen(PORT, '127.0.0.1', () => {
+};
+// A request the browser cut off (a closed tab or a lost network mid-upload) rejects its body read with
+// «aborted». It and any other failure end only that one request, never the whole studio.
+createServer((req, res) => handle(req, res).catch((e) => {
+  if (req.destroyed && e?.code === 'ECONNRESET') return;
+  console.error('request', req.method, req.url?.split('?')[0], e?.stack || e);
+  if (!res.headersSent) res.writeHead(500, {'content-type': 'application/json'}).end('{}'); else res.destroy();
+})).listen(PORT, '127.0.0.1', () => {
   console.log(`reels web on 127.0.0.1:${PORT}${SYNC ? ` as ${NAME} (${NODE})` : ''}`);
   openOnBoot();
 });
