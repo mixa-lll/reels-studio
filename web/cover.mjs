@@ -25,8 +25,8 @@ const tag = (t) => String(sec(t)).replace('.', '_');
 
 /** What the agent writes per rubric (the page shows exactly these). */
 export const TEXT_FIELDS = {
-  useful: 't1 + t2 (headline, 2 lines of at most 18 characters each, thin, no emoji), zone (ONE short word, ≤7 letters, for behind the host), zoneAlt (a sign or number: ×2, 20.11, 0 ₾; optional), items (up to 4 short words of a list; optional), right (a few words for the mono line at the top right, e.g. the series or topic)',
-  news: 't1 + t2 (headline, 2 lines of at most 18 characters each; t2 is the highlighted half), zone (a word), zoneAlt (the number or date to put big behind the host), right',
+  useful: 't1 + t2 (headline, 2 lines of at most 18 characters each, thin, no emoji), zone (ONE short word, ≤7 letters, for behind the host), zoneAlt (a sign or number: ×2, 20.11, 0 ₾; optional), items (up to 4 short words of a list; optional), right (the mono line in the top row right after the label: lowercase, ≤26 characters, e.g. «рилс 31 · что взять», the series «цены в гудаури» or the topic), series (optional «№ 2» when the reel is part of a numbered series)',
+  news: 't1 + t2 (headline, 2 lines of at most 18 characters each; t2 is the highlighted half), zone (a word), zoneAlt (the number or date to put big behind the host), right (the topic, lowercase, ≤26 characters, e.g. «ски-пассы»; the label already carries the date)',
   memes: 'caption (the meme line, ≤90 characters, as a person would say it)',
   beauty: 'place (one mono line like «Гудаури · 2196 м»)',
 };
@@ -128,7 +128,7 @@ export function designsFor(rubric, text, person) {
   const z = (zone, zoneText, extra = {}) => ({zone, zoneText, ...extra});
   if (rubric === 'memes') return [
     {id: 'meme-top', name: 'Плашка сверху', note: 'Улыбка в углу, плашка повёрнута на 3°.', props: {memeLayout: 'top'}},
-    {id: 'meme-bottom', name: 'Плашка снизу', note: 'Подпись над зоной счётчика, поворот в другую сторону.', props: {memeLayout: 'bottom'}},
+    {id: 'meme-bottom', name: 'Плашка снизу', note: 'Подпись в нижней половине, поворот в другую сторону.', props: {memeLayout: 'bottom'}},
     {id: 'meme-cut', name: 'Текст сверху, срез 12°', note: 'Белое поле срезано под наш угол, наклона нет.', props: {memeLayout: 'cut'}},
   ];
   if (rubric === 'beauty') return [
@@ -155,6 +155,7 @@ export function build(reel, v, {text, rubric, plate, date}, {cache}) {
   if (!st.frame) throw new Error('сначала выбери кадр');
   const max = GEOMETRY.title.maxChars;
   for (const line of [text.t1, text.t2]) if (line && line.length > max) throw new Error(`строка «${line}» длиннее ${max} знаков — сократи: заголовок не уменьшается`);
+  if (text.right && text.right.length > GEOMETRY.meta.maxChars) throw new Error(`моно-строка «${text.right}» длиннее ${GEOMETRY.meta.maxChars} знаков — сократи: она в одной строке с плашкой`);
   const dir = dirOf(reel, v);
   const person = st.frame.person && existsSync(join(dir, st.frame.person)) ? st.frame.person : null;
   const label = rubric === 'news' ? `Новость${date ? ' · ' + date : ''}` : plate || RUBRIC_NAMES[rubric] || '';
