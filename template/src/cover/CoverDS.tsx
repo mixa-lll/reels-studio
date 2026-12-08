@@ -1,6 +1,6 @@
 // A reel cover drawn by the brand's cover system («Правила: обложки, метки, формы», 26.11.2026) and
 // the top-bar spec («ПЛАШКА.md» + top-bar.css, 29.11.2026): one row at the top left — type plate →
-// series square «№ 2» → mono line — 60 high at x 64, y 296; nothing at the top right (Instagram's
+// series square «№ 2» → mono line — 90 high at x 64, y 304 (tile 64/64); nothing at the top right (Instagram's
 // icon sits in the 200×200 corner); the headline ends no lower than y 1616. 1080×1920; everything
 // that matters stays inside the 3:4 grid tile Instagram cuts from the middle (y 240–1680).
 import React from 'react';
@@ -39,7 +39,7 @@ const RED = '#EE4224', INK = '#151612', SNOW = '#F5F1EA';
 const fit = (text: string, base: number, width = 950, k = 0.56) => Math.min(base, Math.floor(width / (Math.max(1, text.length) * k)));
 
 const L = G.label, B = G.bar;
-// The plate's height is the row's, always 60 — never by the text.
+// The plate's height is the row's (G.bar.h) — never by the text.
 const Plate: React.FC<{bg: string; ink?: string; ring?: boolean; children: React.ReactNode; icon?: 'bolt' | 'bookmark'}> = ({bg, ink = '#fff', ring, children, icon}) => (
   <div style={{display: 'inline-flex', alignItems: 'center', gap: L.gap, height: B.h, boxSizing: 'border-box', flex: 'none', background: bg, color: ink, fontFamily: F, fontSize: L.font, fontWeight: L.weight, letterSpacing: '-0.01em', lineHeight: 1, padding: `0 ${L.padX}px`, borderRadius: L.radius, whiteSpace: 'nowrap', boxShadow: ring ? 'inset 0 0 0 1.5px rgba(21,22,18,.14)' : undefined}}>
     {icon === 'bolt' && <svg viewBox="0 0 24 24" width={L.icon} height={L.icon} fill={ink} style={{flex: 'none', display: 'block'}}><path d="M13.5 2 4.5 13.5h6L9.5 22l10-12.5h-6.2Z" /></svg>}

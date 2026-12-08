@@ -25,11 +25,18 @@ const tag = (t) => String(sec(t)).replace('.', '_');
 
 /** What the agent writes per rubric (the page shows exactly these). */
 export const TEXT_FIELDS = {
-  useful: 't1 + t2 (headline, 2 lines of at most 18 characters each, thin, no emoji), zone (ONE short word, ≤7 letters, for behind the host), zoneAlt (a sign or number: ×2, 20.11, 0 ₾; optional), items (up to 4 short words of a list; optional), right (the mono line in the top row right after the label: lowercase, ≤26 characters, e.g. «рилс 31 · что взять», the series «цены в гудаури» or the topic), series (optional «№ 2» when the reel is part of a numbered series)',
-  news: 't1 + t2 (headline, 2 lines of at most 18 characters each; t2 is the highlighted half), zone (a word), zoneAlt (the number or date to put big behind the host), right (the topic, lowercase, ≤26 characters, e.g. «ски-пассы»; the label already carries the date)',
+  useful: 't1 + t2 (headline, 2 lines of at most 18 characters each, thin, no emoji), zone (ONE short word, ≤7 letters, for behind the host), zoneAlt (a sign or number: ×2, 20.11, 0 ₾; optional), items (up to 4 short words of a list; optional), right (the mono line in the top row right after the label: lowercase, short — it must fit before the Instagram icon: about 15 characters after «Полезное», 10 after «Новость · 7 декабря»; e.g. «что взять», the series «цены в гудаури» or the topic), series (optional «№ 2» when the reel is part of a numbered series)',
+  news: 't1 + t2 (headline, 2 lines of at most 18 characters each; t2 is the highlighted half), zone (a word), zoneAlt (the number or date to put big behind the host), right (the topic, lowercase, about 10 characters, e.g. «ски-пассы»; the label already carries the date)',
   memes: 'caption (the meme line, ≤90 characters, as a person would say it)',
   beauty: 'place (one mono line like «Гудаури · 2196 м»)',
 };
+/**
+ * What the owner does when publishing: Instagram lets the profile-grid crop of a reel be dragged and zoomed, and a
+ * moved crop puts the plate at a different height on every tile (measured 08.12.2026: 48–76 px lower). The cover is
+ * built so the check is by eye: the gap above the plate equals the gap on its left.
+ */
+export const PUBLISH_NOTE = 'В Инстаграме: обложка → «Сетка профиля» — ничего не двигай и не увеличивай. Проверка: над плашкой столько же места, сколько слева от неё; если сверху больше — подтяни кадр вверх, пока поля не сравняются.';
+
 export const RUBRIC_NAMES = {useful: 'Полезное', news: 'Новость', memes: 'Мемы', beauty: 'Красивое'};
 
 const dirOf = (reel, v) => join(reel, 'versions', v, 'cover');
@@ -123,6 +130,18 @@ export function suggest(reel, v, {from = 0.2, to = 8, n = 3} = {}) {
 
 // ---------- designs ----------
 
+/**
+ * How wide the top row comes out (an estimate from the font sizes: Geist 500 ≈ 0.56 em per letter, Geist Mono 0.6 em),
+ * so a mono line that would run under Instagram's icon is refused before rendering instead of being cut off.
+ */
+export function rowWidth(label = '', series = '', right = '') {
+  const {label: L, series: S, meta: M} = GEOMETRY;
+  let w = 2 * L.padX + L.icon + L.gap + label.length * 0.56 * L.font;
+  if (series) w += S.gap + 2 * S.padX + series.length * 0.6 * L.font;
+  if (right) w += M.gap + right.length * 0.6 * M.font;
+  return w;
+}
+
 /** The four (at most) designs a rubric offers, from the brand's cover system. `person` = the host is cut out. */
 export function designsFor(rubric, text, person) {
   const z = (zone, zoneText, extra = {}) => ({zone, zoneText, ...extra});
@@ -146,6 +165,19 @@ export function designsFor(rubric, text, person) {
 
 function dataUri(file, mime) { return `data:${mime};base64,${readFileSync(file).toString('base64')}`; }
 
+const labelOf = (rubric, {plate, date} = {}) => rubric === 'news' ? `Новость${date ? ' · ' + date : ''}` : plate || RUBRIC_NAMES[rubric] || '';
+
+/** Refuses a text that would not fit the fixed places (nothing is ever shrunk to fit). */
+export function checkText(text, rubric, {plate, date} = {}) {
+  const max = GEOMETRY.title.maxChars;
+  for (const line of [text.t1, text.t2]) if (line && line.length > max) throw new Error(`строка «${line}» длиннее ${max} знаков — сократи: заголовок не уменьшается`);
+  if (rubric === 'useful' || rubric === 'news') {
+    const label = labelOf(rubric, {plate, date});
+    const w = rowWidth(label, text.series, text.right), room = GEOMETRY.bar.maxRight - GEOMETRY.bar.x;
+    if (w > room) throw new Error(`верхняя строка «${[label, text.series, text.right].filter(Boolean).join(' · ')}» не влезает до значка Инстаграма (≈${Math.round(w)} из ${room} px) — сократи моно-строку`);
+  }
+}
+
 /**
  * Renders the designs of the picked frame with the chosen text (one browser, the bundle is cached).
  * Resolves with the new state; the stills are `d1.png`…
@@ -153,12 +185,10 @@ function dataUri(file, mime) { return `data:${mime};base64,${readFileSync(file).
 export function build(reel, v, {text, rubric, plate, date}, {cache}) {
   const st = read(reel, v);
   if (!st.frame) throw new Error('сначала выбери кадр');
-  const max = GEOMETRY.title.maxChars;
-  for (const line of [text.t1, text.t2]) if (line && line.length > max) throw new Error(`строка «${line}» длиннее ${max} знаков — сократи: заголовок не уменьшается`);
-  if (text.right && text.right.length > GEOMETRY.meta.maxChars) throw new Error(`моно-строка «${text.right}» длиннее ${GEOMETRY.meta.maxChars} знаков — сократи: она в одной строке с плашкой`);
+  checkText(text, rubric, {plate, date});
   const dir = dirOf(reel, v);
   const person = st.frame.person && existsSync(join(dir, st.frame.person)) ? st.frame.person : null;
-  const label = rubric === 'news' ? `Новость${date ? ' · ' + date : ''}` : plate || RUBRIC_NAMES[rubric] || '';
+  const label = labelOf(rubric, {plate, date});
   const list = designsFor(rubric, text, person);
   const jobs = list.map((d, i) => ({
     out: join(dir, `d${i + 1}.png`),
