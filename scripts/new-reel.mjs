@@ -27,7 +27,8 @@ const reel = join(REELS, `${nn}-${slug}`);
 const project = join(reel, 'project');
 
 for (const d of ['sources', 'versions']) mkdirSync(join(reel, d), {recursive: true});
-cpSync(join(ROOT, 'template'), project, {recursive: true, filter: (src) => !src.includes('node_modules')});
+cpSync(join(ROOT, 'template'), project, {recursive: true, filter: (src) => !src.includes('node_modules') && !/[\\/]src[\\/]cover([\\/]|$)|cover-render\.mjs$/.test(src)});
+// The cover code stays in template/ only: covers are made by one generator (scripts/cover.mjs), never from a per-reel copy.
 
 const modules = join(ROOT, 'template', 'node_modules');
 if (existsSync(modules)) {

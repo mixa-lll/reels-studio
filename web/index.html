@@ -3139,7 +3139,8 @@ async function coverBox(id, cur) {
       <b class="small">${esc(d.name)}${c.chosen === d.id ? ' · обложка' : ''}</b><span class="small muted">${esc(d.note || '')}</span></button>`).join('')}</div>
     <div class="row" style="gap: 8px; flex-wrap: wrap">${canEdit() ? `<button type="button" class="btn primary" id="covPick" ${s.pick || c.chosen ? '' : 'disabled'}>Сделать обложкой</button>` : ''}
       <button type="button" class="btn" data-cstep="text">← другой текст</button><button type="button" class="btn" data-cstep="frame">← другой кадр</button>
-      <span class="small muted">Правки словами — в чат справа.</span></div>`;
+      <span class="small muted">Правки словами — в чат справа.</span></div>
+    ${c.chosen ? '<p class="small muted" style="margin: 8px 0 0">В Инстаграме: обложка → «Сетка профиля» — ничего не двигай и не увеличивай. Проверка: над плашкой столько же места, сколько слева от неё; если сверху больше — подтяни кадр вверх, пока поля не сравняются.</p>' : ''}`;
   wire();
   box.querySelectorAll('[data-cv]').forEach((b) => (b.onclick = () => { s.view = b.dataset.cv; redraw(); }));
   box.querySelectorAll('[data-cd]').forEach((b) => (b.onclick = () => { s.pick = b.dataset.cd; redraw(); }));

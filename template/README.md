@@ -11,7 +11,8 @@ npm ci --ignore-scripts              # once, in template/ (exact lockfile versio
 node scripts/new-reel.mjs <slug>      # from the repo root: a new reel folder with this template inside
 npx remotion studio                   # live preview, from the project folder
 node scripts/render.mjs <project> <versions/v1/slug-v1.mp4>
-npx remotion still src/index.ts Cover <versions/v1/slug-v1-cover.png>
 ```
+
+The cover is not made here: `node scripts/cover.mjs <reel> <vN> …` from the repo root (or «Обложка» in the studio / Telegram) — one generator, the same places and sizes on every cover. Do not render the `Cover` still for the feed and do not draw covers in HTML.
 
 Set `barSeconds` from `node scripts/beats.mjs <track>` so cuts land on bar starts.

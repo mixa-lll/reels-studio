@@ -90,7 +90,7 @@ export function coverUi({tg, state, save, studio, project, enqueue}) {
     if (!d) return;
     try { cover.choose(dir, c.v, d.id); } catch (e) { return tg.sendText(chat(), e.message); }
     state.cover = null; save();
-    return tg.sendFile(chat(), join(dir, 'versions', c.v, 'cover.png'), {caption: `Обложка готова: ${d.name}. Лежит в ${c.v} (cover.png и cover-3x4.png), в студии уже в «Готово» и в пакете выкладки.`, asDocument: true});
+    return tg.sendFile(chat(), join(dir, 'versions', c.v, 'cover.png'), {caption: `Обложка готова: ${d.name}. Лежит в ${c.v} (cover.png и cover-3x4.png), в студии уже в «Готово» и в пакете выкладки.\n\n${cover.PUBLISH_NOTE}`, asDocument: true});
   }
 
   return {
