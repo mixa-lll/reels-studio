@@ -612,7 +612,7 @@
   .ln-chip.mc.idea { border: 1.5px dashed #B5B5B0; border-left: 4px solid var(--rc, #D4D4D4); }
   .ln-chip .mth { flex: none; border-radius: 6px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
   .ln-chip .mtx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .ln-chip .mn { font-size: 12.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  .ln-chip .mn { font-size: 12.5px; font-weight: 600; line-height: 1.25; overflow-wrap: break-word; }
   .ln-chip .mm { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink2); }
   .ln-chip .mm .sd { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0; }
   .ln-chip.pc { background: none; border: 0; padding: 0; gap: 6px; }
@@ -625,6 +625,17 @@
   .ln-chip .pm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); padding: 0 2px; }
   .ln-chip .pm .sdot { font-weight: 500; }
   .ln-chip.pc:hover .pp { outline: 2px solid #CFCFCA; }
+  .ln-chip.mc:hover { border-color: #CFCFCA; border-left-color: var(--rc, #D4D4D4); box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .ln-chip[data-id] { position: relative; }
+  .ln-chip .hb { position: absolute; top: 4px; right: 4px; display: none; gap: 4px; z-index: 2; }
+  .ln-chip.pc .hb { top: 6px; right: 6px; }
+  .ln-chip:hover .hb, .ln-chip:focus-visible .hb { display: flex; }
+  .ln-chip .hb button { all: unset; width: 24px; height: 24px; border-radius: 7px; background: #fff; border: 1px solid #D6D6D1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #3A3A3A; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .ln-chip .hb button:hover, .ln-chip .hb button:focus-visible { background: #F4F4F4; }
+  .ln-chip .hb button.danger:hover { color: #DC2626; border-color: #F3B4B4; }
+  .ln-chip.dragging { opacity: .35; }
+  .ln-chip.swap { outline: 2px solid #2F6FEB; outline-offset: 1px; }
+  .ln-chip[draggable=true] { cursor: grab; }
   .pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; align-items: start; }
   .rchips { display: flex; flex-wrap: wrap; gap: 6px; }
   .rchips a { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; color: var(--ink); text-decoration: none; background: #fff; }
@@ -643,7 +654,7 @@
   .ln-pill.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
   .ln-door { flex: 1; border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; gap: 12px; align-items: flex-start; background: #fff; text-align: left; font: inherit; cursor: pointer; color: var(--ink); }
   .ln-door.on { border: 2px solid var(--ink); padding: 15px; }
-  .ln-aside { flex: 0 0 390px; border-left: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #FCFCFC; overflow-y: auto; }
+  .ln-aside { flex: 0 0 clamp(250px, 24vw, 390px); border-left: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #FCFCFC; overflow-y: auto; }
   a.lstep { text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
   a.lstep:hover { color: var(--ink); }
   .lstep.view { border-bottom-color: var(--ink); }
@@ -1146,6 +1157,8 @@ const ICON = {
   carousel: '<rect x="8" y="4" width="13" height="16" rx="2.5"></rect><path d="M4.5 6.5v11M1.5 9v6"></path>',
   text: '<path d="M4 6h16M4 11h16M4 16h10"></path>',
   story: '<circle cx="12" cy="12" r="9" stroke-dasharray="3.2 2.2"></circle><circle cx="12" cy="12" r="4.5"></circle>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>',
+  xmark: '<path d="M6 6l12 12M18 6 6 18"></path>',
   cal: '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path>',
   people: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path>',
 };
@@ -1999,6 +2012,26 @@ function itemCard(x) {
     <b>${esc(x.title)}</b>
     <span class="small muted">${whenText(x.at)}${itemTouched(x) ? ` · обновлён ${ago(itemTouched(x))}` : ''}${extra}${sib ? ` · ещё ${sib} из того же материала` : ''}${x.missing ? ' · папка пропала' : ''}</span></a>`;
 }
+async function delItem(x) {
+  const folder = x.ref?.kind === 'reel' || x.ref?.kind === 'post';
+  if (!confirm(`Удалить «${x.title}»?${folder ? '\n\nПапка ' + (x.ref.kind === 'reel' ? 'рилса' : 'поста') + ' со всеми версиями уйдёт в корзину проекта: 30 дней её можно вернуть, потом она удалится насовсем.' : ''}${x.published?.length ? '\n\nВыпуск уже вышел в Instagram — пост там останется.' : ''}`)) return;
+  const r = await post('/api/items/delete', {id: x.id}).catch(() => null);
+  if (!r) return toast('Не удалилось');
+  toast(r.trash ? 'Удалено — папка в корзине проекта' : 'Удалено');
+  await loadItems(true); route();
+}
+// A release moved by a number of days (the server moves every account's date by the same shift), to today, or off the calendar.
+async function moveItem(x, how) {
+  let at = null;
+  if (how !== 'off') {
+    const base = how === 'today' ? new Date() : new Date((x.at || localIso(Date.now())).slice(0, 10) + 'T12:00');
+    if (how !== 'today') base.setDate(base.getDate() + how);
+    const time = x.at?.slice(11, 16) || '19:00';
+    at = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}T${time}`;
+  }
+  await post('/api/items/set', {id: x.id, at});
+  await loadItems(true); route();
+}
 // Right click on a release anywhere (Выпуски, Plan): open it or delete it. Deleting asks first;
 // a reel or post folder goes to the project's bin for 30 days.
 document.addEventListener('contextmenu', (e) => {
@@ -2010,7 +2043,9 @@ document.addEventListener('contextmenu', (e) => {
   document.querySelector('.ctxm')?.remove();
   const m = document.createElement('div');
   m.className = 'ctxm'; m.setAttribute('role', 'menu');
-  m.innerHTML = `<button type="button" role="menuitem" data-a="open">Открыть</button>${x ? '<button type="button" role="menuitem" class="danger" data-a="del">Удалить…</button>' : '<button type="button" role="menuitem" class="danger" data-a="hide">Убрать — не из студии</button>'}`;
+  const inPlan = x && el.classList.contains('ln-chip') && /^#\/plan/.test(location.hash) && !x.proposed;
+  const plan = inPlan ? `${x.at ? '<button type="button" role="menuitem" data-a="back">← на день раньше</button><button type="button" role="menuitem" data-a="fwd">на день позже →</button>' : ''}<button type="button" role="menuitem" data-a="today">Поставить на сегодня</button>${x.at ? '<button type="button" role="menuitem" data-a="off">Убрать с даты</button>' : ''}` : '';
+  m.innerHTML = `<button type="button" role="menuitem" data-a="open">Открыть</button>${plan}${x ? '<button type="button" role="menuitem" class="danger" data-a="del">Удалить…</button>' : '<button type="button" role="menuitem" class="danger" data-a="hide">Убрать — не из студии</button>'}`;
   document.body.append(m);
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px';
   m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px';
@@ -2025,12 +2060,11 @@ document.addEventListener('contextmenu', (e) => {
     close();
     if (a === 'open') { if (el.target === '_blank') open(el.href, '_blank', 'noopener'); else location.hash = el.getAttribute('href'); return; }
     if (a === 'hide') { const [account, code] = el.dataset.ig.split('|'); await post('/api/instagram/link', {account, code, hide: true}); await loadIg(); toast('Убрано'); route(); return; }
-    const folder = x.ref?.kind === 'reel' || x.ref?.kind === 'post';
-    if (!confirm(`Удалить «${x.title}»?${folder ? '\n\nПапка ' + (x.ref.kind === 'reel' ? 'рилса' : 'поста') + ' со всеми версиями уйдёт в корзину проекта: 30 дней её можно вернуть, потом она удалится насовсем.' : ''}${x.published?.length ? '\n\nВыпуск уже вышел в Instagram — пост там останется.' : ''}`)) return;
-    const r = await post('/api/items/delete', {id: x.id}).catch(() => null);
-    if (!r) return toast('Не удалилось');
-    toast(r.trash ? 'Удалено — папка в корзине проекта' : 'Удалено');
-    route();
+    if (a === 'back') return moveItem(x, -1);
+    if (a === 'fwd') return moveItem(x, 1);
+    if (a === 'today') return moveItem(x, 'today');
+    if (a === 'off') return moveItem(x, 'off');
+    delItem(x);
   };
 });
 // Выпуски (LeanAll): five columns by stage; format and rubric are filters, Claude's pitches a separate list.
@@ -5599,6 +5633,7 @@ async function vPlan(offset = 0, month = true) {
     const label = big ? `<span class="pb${idea ? ' i' : ''}">${svg(FK[f] || 'reel', 13)}${idea ? 'Идея · ' : ''}${FN[f] || 'Рилс'}</span>` : '';
     return `<span class="pp${idea ? ' idea' : ''}" style="aspect-ratio: ${ar}; background: ${bg}">${glyph}${label}</span>`;
   };
+  const hb = (x) => canEdit() && !x.proposed ? `<span class="hb">${x.at ? `<button type="button" data-undate="${x.id}" title="Убрать с даты — в «Без даты»" aria-label="Убрать с даты">${svg('xmark', 13)}</button>` : ''}<button type="button" class="danger" data-del="${x.id}" title="Удалить выпуск" aria-label="Удалить">${svg('trash', 13)}</button></span>` : '';
   const acts = (x) => x.proposed && canEdit() ? `<span class="acts"><button type="button" class="ln-act" data-take="${x.id}">взять</button><button type="button" class="ln-act" data-other="${x.id}" style="color: var(--muted)">другую</button></span>` : '';
   const igMark = (x) => x.published?.length ? `<span title="Вышло в Instagram" style="display: inline-flex">${svg('ig', 12)}</span>` : '';
   // Клетка месяца: маленькое превью формата слева, название справа.
@@ -5609,14 +5644,14 @@ async function vPlan(offset = 0, month = true) {
     const w = tall ? 30 : 36, h = tall ? 53 : f === 'telegram' ? 26 : 45;
     return `<a class="ln-chip mc${idea ? ' idea' : ''}" draggable="${canEdit()}" data-id="${x.id}" data-pl="${esc(c.pl || '')}" href="${itemHref(x)}" data-peek="${x.id}" title="${esc(x.title)}" style="--rc: ${esc(col)}">
       <span class="mth" style="width: ${w}px; height: ${h}px; background: ${bg}; color: ${ink}">${x.thumb ? '' : svg(FK[f] || 'reel', tall ? 14 : 18)}</span>
-      <span class="mtx"><span class="mn">${esc(x.title)}</span>
+      ${hb(x)}<span class="mtx"><span class="mn">${esc(x.title)}</span>
         <span class="mm">${x.proposed ? '' : `<i class="sd" style="background: ${LIFE_COLOR[x.stage] || '#A3A3A3'}"></i>`}${idea ? 'Идея · ' : ''}${esc(FN[f] || 'Рилс')}${igMark(x)}${tagH(c.pls)}</span>${acts(x)}${missH(x)}</span></a>`;
   };
   // Большая карточка (боковая панель и неделя): превью, под ним название, рубрика и этап.
   const chip = (x, c = {pls: []}) => {
     const r = itemRubric(x), time = month ? '' : (c.at || x.at || '').slice(11, 16);
     return `<a class="ln-chip pc" draggable="${canEdit()}" data-id="${x.id}" data-pl="${esc(c.pl || '')}" href="${itemHref(x)}" data-peek="${x.id}" title="${esc(x.title)}" style="--rc: ${esc(r?.color || '#A3A3A3')}">
-      ${pster(x, true)}<span class="pn">${esc(x.title)}</span>
+      ${hb(x)}${pster(x, true)}<span class="pn">${esc(x.title)}</span>
       <span class="pm"><span class="rsq" style="background: ${esc(r?.color || '#A3A3A3')}"></span>${esc(r?.name || 'без рубрики')}${time ? ' · ' + esc(time) : ''}${x.proposed ? '' : sdot(x.stage)}${igMark(x)}${tagH(c.pls)}${missH(x)}</span>${acts(x)}</a>`;
   };
   const cell = (d, pl, {top = true, ev: showEv = true, h = 420} = {}) => {
@@ -5692,8 +5727,31 @@ async function vPlan(offset = 0, month = true) {
   $('#twinGo')?.addEventListener('click', async () => { const a = $('#twinA').value, b = $('#twinB').value; if (!a || !b || a === b) return toast('Выберите две разные версии'); await post('/api/items/set', {id: a, twin: b}); toast('Связано: один выпуск'); redraw(); });
   view.querySelectorAll('[data-untwin]').forEach((b) => (b.onclick = async () => { await post('/api/items/set', {id: b.dataset.untwin, twin: null}); toast('Развязано'); redraw(); }));
   $('#twinAsk')?.addEventListener('click', () => { sessionStorage.setItem('planAsk', JSON.stringify({text: `Найди в items.json выпуски, которые — одна тема на разных языках для разных аккаунтов (${plats.map((p) => p.name + ' ' + (p.account || '')).join(', ')}), например EN- и RU-версия одного рилса. Свяжи каждую пару одинаковым полем "twin": "t-<8 hex>" у обоих (STRATEGY.md «Выходы по аккаунтам»). Разные темы не связывай, уже связанные не трогай. Перечисли, что связал.`, shown: 'Найди пары версий на разных языках'})); location.hash = '#/plan/draft'; });
+  view.querySelectorAll('[data-undate]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); moveItem(all.find((y) => y.id === b.dataset.undate), 'off'); }));
+  view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); delItem(all.find((y) => y.id === b.dataset.del)); }));
+  view.querySelectorAll('.ln-chip[data-id]').forEach((c) => (c.onkeydown = (e) => { if (!canEdit() || (e.key !== 'Delete' && e.key !== 'Backspace')) return; e.preventDefault(); const x = all.find((y) => y.id === c.dataset.id); if (x && !x.proposed) delItem(x); }));
   let drag = null;
-  view.querySelectorAll('.ln-chip[data-id]').forEach((c) => { c.ondragstart = () => { drag = {id: c.dataset.id, pl: c.dataset.pl || ''}; }; });
+  const clearSwap = () => view.querySelectorAll('.ln-chip.swap').forEach((c) => c.classList.remove('swap'));
+  view.querySelectorAll('.ln-chip[data-id]').forEach((c) => {
+    c.ondragstart = (e) => { drag = {id: c.dataset.id, pl: c.dataset.pl || ''}; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', c.dataset.id); } catch {} setTimeout(() => c.classList.add('dragging'), 0); };
+    c.ondragend = () => { drag = null; c.classList.remove('dragging'); clearSwap(); view.querySelectorAll('.over').forEach((d) => d.classList.remove('over')); };
+    // Over another release: a blue frame — dropping swaps their places.
+    c.ondragover = (e) => { if (drag && drag.id !== c.dataset.id && !lanes) { e.preventDefault(); e.stopPropagation(); clearSwap(); c.classList.add('swap'); } };
+    c.ondragleave = () => c.classList.remove('swap');
+    c.ondrop = async (e) => {
+      if (!drag || lanes || drag.id === c.dataset.id || !canEdit()) return;
+      e.preventDefault(); e.stopPropagation(); clearSwap();
+      const a = all.find((x) => x.id === drag.id), b = all.find((x) => x.id === c.dataset.id);
+      drag = null;
+      if (!a || !b || a.proposed || b.proposed) return;
+      // The two exchange dates (an undated one takes the other's date, the other goes off the calendar).
+      const at = a.at, bt = b.at;
+      await post('/api/items/set', {id: a.id, at: bt || null});
+      await post('/api/items/set', {id: b.id, at: at || null});
+      toast(at && bt ? 'Поменял местами' : 'Дата перешла на другой выпуск');
+      redraw();
+    };
+  });
   view.querySelectorAll('.ln-cell, .ln-drop').forEach((d) => {
     d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); };
     d.ondragleave = () => d.classList.remove('over');
