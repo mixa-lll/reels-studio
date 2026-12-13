@@ -599,7 +599,7 @@
   .ln-chip .t { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; min-width: 0; }
   .ln-chip .t span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ln-chip .m { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
-  .ln-grid.mo .ln-cell { gap: 4px; padding: 6px; min-height: 104px; }
+  .ln-grid.mo .ln-cell { gap: 4px; padding: 6px; min-height: 132px; }
   .ln-grid.mo .ln-chip { gap: 1px; padding: 4px 6px; }
   .ln-grid.mo .ln-chip .m { gap: 8px; min-width: 0; }
   .ln-grid.mo .ln-chip .mt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -608,6 +608,26 @@
   .ln-grid.mo .ln-chip .t { align-items: flex-start; line-height: 1.3; }
   .ln-grid.mo .ln-chip .t .rsq { margin-top: 4px; }
   .ln-grid.mo .ln-chip .t span:last-child { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .ln-chip.mc { flex-direction: row; align-items: flex-start; gap: 8px; background: #fff; border: 1px solid #E6E6E2; border-left: 4px solid var(--rc, #D4D4D4); border-radius: 8px; padding: 5px 6px 5px 5px; }
+  .ln-chip.mc.idea { border: 1.5px dashed #B5B5B0; border-left: 4px solid var(--rc, #D4D4D4); }
+  .ln-chip .mth { flex: none; border-radius: 6px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  .ln-chip .mtx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .ln-chip .mn { font-size: 12.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  .ln-chip .mm { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink2); }
+  .ln-chip .mm .sd { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0; }
+  .ln-chip.pc { background: none; border: 0; padding: 0; gap: 6px; }
+  .ln-chip .pp { position: relative; display: block; width: 100%; border-radius: 12px; overflow: hidden; box-sizing: border-box; }
+  .ln-chip .pp.idea { border: 1.5px dashed #B5B5B0; }
+  .ln-chip .pg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .ln-chip .pb { position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 5px; background: rgba(20,20,20,.74); color: #fff; border-radius: 999px; padding: 4px 9px 4px 7px; font-size: 12px; font-weight: 500; line-height: 1; }
+  .ln-chip .pb.i { background: #fff; color: #3A3A3A; border: 1px solid #D6D6D1; }
+  .ln-chip .pn { font-size: 14px; font-weight: 600; line-height: 1.3; padding: 0 2px; overflow-wrap: anywhere; }
+  .ln-chip .pm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); padding: 0 2px; }
+  .ln-chip .pm .sdot { font-weight: 500; }
+  .ln-chip.pc:hover .pp { outline: 2px solid #CFCFCA; }
+  .pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; align-items: start; }
+  .rchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rchips a { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; color: var(--ink); text-decoration: none; background: #fff; }
   .ln-chip.igc { background: #fff; border: 1px solid #EDEDED; color: var(--muted); }
   .ln-chip .m { flex-wrap: wrap; row-gap: 2px; }
   .ln-acc { flex: none; font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--ink2); background: #fff; border: 1px solid #E5E5E5; border-radius: 4px; padding: 0 4px; line-height: 15px; }
@@ -623,7 +643,7 @@
   .ln-pill.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
   .ln-door { flex: 1; border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; gap: 12px; align-items: flex-start; background: #fff; text-align: left; font: inherit; cursor: pointer; color: var(--ink); }
   .ln-door.on { border: 2px solid var(--ink); padding: 15px; }
-  .ln-aside { flex: 0 0 290px; border-left: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #FCFCFC; overflow-y: auto; }
+  .ln-aside { flex: 0 0 390px; border-left: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #FCFCFC; overflow-y: auto; }
   a.lstep { text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
   a.lstep:hover { color: var(--ink); }
   .lstep.view { border-bottom-color: var(--ink); }
@@ -5565,15 +5585,40 @@ async function vPlan(offset = 0, month = true) {
   const chipIg = (x, c = {pls: []}) => `<a class="ln-chip igc" href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.title)} — вышло в @${esc(x.account)}, в студии выпуска нет">
       <span class="t">${svg('ig', 11)}<span>${esc(x.title)}</span></span>
       <span class="m">${tagH(c.pls)}<span class="mt">${multi ? '' : month ? (x.lang ? x.lang + ' · ' : '') : '@' + esc(x.account) + ' · '}${esc(FMT_NAME[x.format]?.toLowerCase() || '')}${month ? '' : ' · ' + esc((x.at || '').slice(11, 16))}</span></span></a>`;
-  // Month: two quiet lines per item — title, then stage dot + format (+ take/other for Claude's proposals).
+  // Карточки выпусков: формат — по форме превью и плашке (рилс 9:16, пост 4:5, текст низкий), рубрика — цветом.
   const stageName = (k) => (LIFE.find(([s]) => s === k)?.[1] || '').toLowerCase();
-  const chipM = (x, c = {pls: []}) => `<a class="ln-chip ${x.stage === 'idea' || x.proposed ? 'idea' : ''}" draggable="${canEdit()}" data-id="${x.id}" data-pl="${esc(c.pl || '')}" href="${itemHref(x)}" data-peek="${x.id}" title="${esc(x.title)}">
-      <span class="t"><span class="rsq" style="background: ${esc(itemRubric(x)?.color || '#A3A3A3')}"></span><span>${esc(x.title)}</span></span>
-      <span class="m">${tagH(c.pls)}${x.proposed && canEdit() ? '' : `<span class="mt">${x.published?.length ? `<span title="Вышло в Instagram" style="display: inline-flex; vertical-align: -2px; margin-right: 4px">${svg('ig', 11)}</span>` : ''}${esc(FMT_NAME[x.format]?.toLowerCase() || '')}${x.proposed ? '' : `<i class="sd" style="background: ${LIFE_COLOR[x.stage] || '#A3A3A3'}"></i>${esc(stageName(x.stage))}`}</span>`}${x.proposed && canEdit() ? `<span class="acts"><button type="button" class="ln-act" data-take="${x.id}">взять</button><button type="button" class="ln-act" data-other="${x.id}" style="color: var(--muted)">другую</button></span>` : ''}${missH(x)}</span></a>`;
-  const chip = (x, c = {pls: []}) => `<a class="ln-chip ${x.stage === 'idea' ? 'idea' : ''}" draggable="${canEdit()}" data-id="${x.id}" data-pl="${esc(c.pl || '')}" href="${itemHref(x)}" data-peek="${x.id}" title="${esc(x.title)}">
-      <span class="t"><span class="rsq" style="background: ${esc(itemRubric(x)?.color || '#A3A3A3')}"></span><span>${esc(x.title)}</span></span>
-      <span class="m">${tagH(c.pls)}${x.published?.length ? `<span title="Вышло в Instagram" style="display: inline-flex">${svg('ig', 12)}</span>` : ''}${FMT_NAME[x.format]?.toLowerCase() || ''}${x.proposed ? ' · предложение' : ''}${month ? '' : ' · ' + esc((c.at || x.at || '').slice(11, 16))}${x.proposed ? '' : sdot(x.stage)}${missH(x)}</span>
-      ${x.proposed && canEdit() ? `<span class="m" style="gap: 8px"><button type="button" class="ln-act" data-take="${x.id}">взять</button><button type="button" class="ln-act" data-other="${x.id}" style="color: var(--muted)">другую</button></span>` : ''}</a>`;
+  const FK = {reel: 'reel', post: 'photo', carousel: 'carousel', telegram: 'text', story: 'story'}, FN = {reel: 'Рилс', post: 'Пост', carousel: 'Карусель', telegram: 'Текст', story: 'Сторис'};
+  const isIdea = (x) => x.stage === 'idea' || x.proposed;
+  const tint = (c) => `color-mix(in srgb, ${c} 16%, #fff)`;
+  const pster = (x, big) => {
+    const f = x.format, tall = f === 'reel' || f === 'story', col = itemRubric(x)?.color || '#8B8B8B', idea = isIdea(x);
+    const bg = x.thumb ? `#E5E5E5 center / cover url('${esc(x.thumb)}')` : idea ? '#F1F1EE' : tall ? col : tint(col);
+    const ink = x.thumb ? '' : idea ? '#8A8A8A' : tall ? '#fff' : col;
+    const ar = tall ? '9 / 16' : f === 'telegram' ? '16 / 10' : '4 / 5';
+    const glyph = x.thumb ? '' : `<span class="pg" style="color: ${ink}">${svg(FK[f] || 'reel', big ? 34 : 18)}</span>`;
+    const label = big ? `<span class="pb${idea ? ' i' : ''}">${svg(FK[f] || 'reel', 13)}${idea ? 'Идея · ' : ''}${FN[f] || 'Рилс'}</span>` : '';
+    return `<span class="pp${idea ? ' idea' : ''}" style="aspect-ratio: ${ar}; background: ${bg}">${glyph}${label}</span>`;
+  };
+  const acts = (x) => x.proposed && canEdit() ? `<span class="acts"><button type="button" class="ln-act" data-take="${x.id}">взять</button><button type="button" class="ln-act" data-other="${x.id}" style="color: var(--muted)">другую</button></span>` : '';
+  const igMark = (x) => x.published?.length ? `<span title="Вышло в Instagram" style="display: inline-flex">${svg('ig', 12)}</span>` : '';
+  // Клетка месяца: маленькое превью формата слева, название справа.
+  const chipM = (x, c = {pls: []}) => {
+    const f = x.format, tall = f === 'reel' || f === 'story', col = itemRubric(x)?.color || '#A3A3A3', idea = isIdea(x);
+    const bg = x.thumb ? `#E5E5E5 center / cover url('${esc(x.thumb)}')` : idea ? '#F1F1EE' : tall ? col : tint(col);
+    const ink = idea ? '#8A8A8A' : tall ? '#fff' : col;
+    const w = tall ? 30 : 36, h = tall ? 53 : f === 'telegram' ? 26 : 45;
+    return `<a class="ln-chip mc${idea ? ' idea' : ''}" draggable="${canEdit()}" data-id="${x.id}" data-pl="${esc(c.pl || '')}" href="${itemHref(x)}" data-peek="${x.id}" title="${esc(x.title)}" style="--rc: ${esc(col)}">
+      <span class="mth" style="width: ${w}px; height: ${h}px; background: ${bg}; color: ${ink}">${x.thumb ? '' : svg(FK[f] || 'reel', tall ? 14 : 18)}</span>
+      <span class="mtx"><span class="mn">${esc(x.title)}</span>
+        <span class="mm">${x.proposed ? '' : `<i class="sd" style="background: ${LIFE_COLOR[x.stage] || '#A3A3A3'}"></i>`}${idea ? 'Идея · ' : ''}${esc(FN[f] || 'Рилс')}${igMark(x)}${tagH(c.pls)}</span>${acts(x)}${missH(x)}</span></a>`;
+  };
+  // Большая карточка (боковая панель и неделя): превью, под ним название, рубрика и этап.
+  const chip = (x, c = {pls: []}) => {
+    const r = itemRubric(x), time = month ? '' : (c.at || x.at || '').slice(11, 16);
+    return `<a class="ln-chip pc" draggable="${canEdit()}" data-id="${x.id}" data-pl="${esc(c.pl || '')}" href="${itemHref(x)}" data-peek="${x.id}" title="${esc(x.title)}" style="--rc: ${esc(r?.color || '#A3A3A3')}">
+      ${pster(x, true)}<span class="pn">${esc(x.title)}</span>
+      <span class="pm"><span class="rsq" style="background: ${esc(r?.color || '#A3A3A3')}"></span>${esc(r?.name || 'без рубрики')}${time ? ' · ' + esc(time) : ''}${x.proposed ? '' : sdot(x.stage)}${igMark(x)}${tagH(c.pls)}${missH(x)}</span>${acts(x)}</a>`;
+  };
   const cell = (d, pl, {top = true, ev: showEv = true, h = 420} = {}) => {
     const isToday = ymd(d) === ymd(today), out = month && d.getMonth() !== first.getMonth();
     const ev = showEv ? (plan.events || []).concat(st.events || []).filter((e) => e.date === ymd(d)) : [];
@@ -5602,7 +5647,7 @@ async function vPlan(offset = 0, month = true) {
         <select class="ln-act" id="twinB" aria-label="Вторая версия" style="max-width: 100%"><option value="">вторая версия…</option>${pick.map(opt).join('')}</select>
         <span class="row" style="gap: 12px"><button type="button" class="ln-act" id="twinGo">связать</button><button type="button" class="ln-act" id="twinAsk" style="color: var(--muted)">найти пары с Claude</button></span></div></details>`;
   };
-  const rubs = ITEMS.rubrics.map((r) => `<a href="#/rubric/${esc(r.id)}" title="${esc(r.about || '')}" style="display: flex; flex-direction: column; gap: 3px; padding: 7px 0; text-decoration: none; color: var(--ink)"><span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span class="rsq" style="background: ${esc(r.color || '#A3A3A3')}"></span>${esc(r.name)}<span class="muted" style="margin-left: auto; font-weight: 400; font-size: 12px">${shown.filter((x) => itemRubric(x)?.id === r.id).length}</span></span></a>`).join('');
+  const rubs = ITEMS.rubrics.map((r) => `<a href="#/rubric/${esc(r.id)}" title="${esc(r.about || '')}"><span class="rsq" style="background: ${esc(r.color || '#A3A3A3')}"></span>${esc(r.name)}<span class="muted" style="font-size: 12px">${shown.filter((x) => itemRubric(x)?.id === r.id).length}</span></a>`).join('');
   view.innerHTML = `<div style="display: flex; flex-direction: column; height: 100vh; min-width: 0">
     <div class="ln-top"><b>План</b><span>·</span><span>${range}</span>
       <span class="ln-seg" style="margin-left: 12px"><a href="#/plan/w" class="${month ? '' : 'on'}">Неделя</a><a href="#/plan" class="${month ? 'on' : ''}">Месяц</a></span>
@@ -5617,13 +5662,12 @@ async function vPlan(offset = 0, month = true) {
         <p class="small muted" style="margin: 12px 2px 0">${laneWeek ? 'Перетащи выпуск на другую дорожку — он переедет на тот аккаунт; с ⌥ Option — встанет туда ещё раз, а здесь останется.' : 'Перетащите выпуск из «Без даты» на нужный день. Пунктир — пока только идея.'}</p>
       </div>
       <aside class="ln-aside">
-        <div class="ln-drop" data-day="" style="display: flex; flex-direction: column; gap: 6px; border-radius: 10px; padding: 2px"><div style="display: flex; align-items: center"><b style="font-weight: 600">Без даты</b><span class="muted" style="margin-left: auto; font-size: 12px">${undated.length}</span></div><span class="small muted" style="line-height: 1.45">Возьмите выпуск и перетащите на день в календаре.</span>${undated.slice(0, 8).map((x) => chip(x)).join('')}${undated.length > 8 ? `<a class="small muted" href="#/all">ещё ${undated.length - 8} — в Выпусках</a>` : ''}</div>
+        <div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; align-items: center"><b style="font-weight: 600">Рубрики</b><span class="muted" style="margin-left: auto; font-size: 12px">${month ? 'в этом месяце' : 'на этой неделе'}</span></div>
+          <div class="rchips">${rubs || '<span class="small muted">Рубрик пока нет.</span>'}${canEdit() ? '<a href="#" id="addRub" style="color: #2F6FEB; border-style: dashed">+ Рубрика</a>' : ''}</div></div>
+        <div class="ln-drop" data-day="" style="display: flex; flex-direction: column; gap: 10px; border-radius: 10px; padding: 2px"><div style="display: flex; align-items: center"><b style="font-weight: 600">Без даты</b><span class="muted" style="margin-left: auto; font-size: 12px">${undated.length}</span></div><span class="small muted" style="line-height: 1.45">Идеи и выпуски без даты. Берите за карточку и кладите на день в календаре.</span><div class="pgrid">${undated.slice(0, 8).map((x) => chip(x)).join('')}</div>${undated.length > 8 ? `<a class="small muted" href="#/all">ещё ${undated.length - 8} — в Выпусках</a>` : ''}</div>
         ${multi ? `<div style="display: flex; flex-direction: column"><div style="display: flex; align-items: center"><b style="font-weight: 600">Аккаунты</b><span class="muted" style="margin-left: auto; font-size: 12px">${month ? 'в этом месяце' : 'на этой неделе'}</span></div>
           ${plats.map((p) => `<div style="display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid #F0F0F0; font-size: 13px; ${offPl.has(p.id) ? 'opacity: .45' : ''}"><span class="ln-acc">${esc(platTag(p))}</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${esc(p.name)} <span class="muted">${esc(p.account || '')}</span></span><span class="muted" style="font-size: 12px">${platCount(p)}${!month && perWeek(p) ? ' из ' + perWeek(p) : ''}</span></div>`).join('')}
           ${canEdit() ? twinBox() : ''}</div>` : ''}
-        <div style="display: flex; align-items: center"><b style="font-weight: 600">Рубрики</b><span class="muted" style="margin-left: auto; font-size: 12px">${month ? 'в этом месяце' : 'на этой неделе'}</span></div>
-        <div>${rubs || '<span class="small muted">Рубрик пока нет.</span>'}</div>
-        ${canEdit() ? '<button type="button" id="addRub" style="align-self: flex-start; border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: #2F6FEB; font-weight: 600; cursor: pointer">+ Рубрика</button>' : ''}
         ${igStale().length ? `<div class="rback" style="margin-top: 10px; align-items: flex-start">${svg('ig', 15)}<span style="flex: 1; font-size: 12.5px; line-height: 1.45">Instagram не подключён: в Плане только то, что было видно на снимке ${igStale().map((a) => `@${esc(a.account)} — ${a.media.length} из ${a.posts ?? '?'} на ${new Date(a.fetchedAt).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'})}`).join(', ')}. ${canEdit() ? '<a href="#/settings/connect">Подключить</a>' : ''}</span></div>` : ''}
         ${found.length ? `<div style="display: flex; flex-direction: column; gap: 2px; margin-top: 8px"><b style="font-weight: 600">Найдено в Instagram</b><span class="small muted" style="line-height: 1.5; padding-bottom: 4px">${found.length} без выпуска в студии. Привяжите свои — остальные можно убрать.</span>
           ${found.slice(0, 5).map(({a, m, offer}) => `<div style="display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #F0F0F0"><a href="${esc(m.permalink)}" target="_blank" rel="noopener" style="flex: none"><img src="${esc(m.thumb || '')}" alt="" style="width: 40px; height: 54px; object-fit: cover; border-radius: 6px; display: block"></a>
@@ -5640,7 +5684,7 @@ async function vPlan(offset = 0, month = true) {
   view.querySelectorAll('[data-igs]').forEach((b) => (b.onchange = () => { const [account, code] = b.dataset.igs.split('|'); if (b.value) igPost({account, code, item: b.value}, 'Привязано: вышло в Instagram'); }));
   view.querySelectorAll('[data-igh]').forEach((b) => (b.onclick = () => { const [account, code] = b.dataset.igh.split('|'); igPost({account, code, hide: true}, 'Убрано из найденного'); }));
   $('#lay')?.addEventListener('click', () => { sessionStorage.setItem('planLay', '1'); location.hash = '#/plan/draft'; });
-  $('#addRub')?.addEventListener('click', async () => { const name = prompt('Название рубрики'); if (!name?.trim()) return; const {rubric} = await post('/api/strategy/edit', {rubric: {name}}); location.hash = '#/rubric/' + rubric.id; });
+  $('#addRub')?.addEventListener('click', async (e) => { e.preventDefault(); const name = prompt('Название рубрики'); if (!name?.trim()) return; const {rubric} = await post('/api/strategy/edit', {rubric: {name}}); location.hash = '#/rubric/' + rubric.id; });
   view.querySelectorAll('[data-take]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); e.stopPropagation(); b.disabled = true; await post('/api/items/set', {id: b.dataset.take, take: true}); toast('Взято в план'); redraw(); }));
   view.querySelectorAll('[data-other]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const x = all.find((y) => y.id === b.dataset.other); sessionStorage.setItem('planAsk', JSON.stringify({text: `Замени идею «${x.title}» на ${(x.at || '').slice(0, 10)} другой — той же рубрики, не повторяя уже вышедшее. Старую убери из ideas.md, новую добавь в «My ideas» с теми же Date: и Rubric:.`, shown: `Другую вместо «${x.title}»`})); location.hash = '#/plan/draft'; }));
   view.querySelectorAll('[data-by]').forEach((b) => (b.onclick = () => { savePref({by: b.dataset.by}); redraw(); }));
