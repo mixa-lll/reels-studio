@@ -5502,17 +5502,21 @@ const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const rubricColor = (st, id) => (st.rubrics || []).find((x) => x.id === id || x.name === id)?.color || '#A3A3A3';
 const rubricName = (st, id) => (st.rubrics || []).find((x) => x.id === id || x.name === id)?.name || id || '';
 
-// «Набор элементов» of a rubric: the process steps and every montage / graphics element it may use,
-// each with a still and a clip that plays on hover. Claude takes elements only from here.
-function kitBlock(cur) {
-  const k = cur.kit; if (!k?.elements?.length) return '';
-  const groups = k.groups || [];
-  return `<div class="blk"><span class="lbl">Набор элементов · ${k.elements.length}</span><span class="small muted" style="max-width: 760px; line-height: 1.5">${esc(k.about || '')}</span>
-    <div class="row" style="gap: 8px; flex-wrap: wrap; align-items: stretch">${(k.process || []).map((s) => `<div style="flex: 1 1 150px; min-width: 150px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 13px">${s.n}. ${esc(s.name)}</b><span class="small muted" style="line-height: 1.45">${esc(s.text)}</span></div>`).join('')}</div>
-    ${groups.map((g) => { const list = k.elements.filter((e) => e.group === g.id); return list.length ? `<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px"><b style="font-size: 14px">${esc(g.name)} · ${list.length}</b>
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px">${list.map((e) => `<div class="kitel" style="display: flex; flex-direction: column; gap: 6px">
-        <div style="position: relative; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: var(--soft)"><img src="${esc(e.img || '')}" alt="" loading="lazy" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">${e.clip ? `<video src="${esc(e.clip)}" muted loop playsinline preload="none" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0"></video>` : ''}</div>
-        <b style="font-size: 13px">${esc(e.name)}</b><span class="small" style="color: var(--ink2); line-height: 1.4">${esc(e.when)}</span><span class="small muted" style="line-height: 1.4">${esc(e.rules)}</span>${e.refs ? `<span class="small muted">образцы: рилсы ${esc(e.refs)}</span>` : ''}</div>`).join('')}</div></div>` : ''; }).join('')}</div>`;
+// «Набор элементов»: the common kit of the project (inherited by every rubric) and the rubric's moments
+// with their fixed variants; each card has a still and a clip that plays on hover. Claude takes pieces only from here.
+function kitCard(e, tag) {
+  return `<div class="kitel" style="display: flex; flex-direction: column; gap: 6px">
+    <div style="position: relative; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: var(--soft)">${e.img ? `<img src="${esc(e.img)}" alt="" loading="lazy" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">` : `<span class="small muted" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px">${esc(e.source || 'нет превью')}</span>`}${e.clip ? `<video src="${esc(e.clip)}" muted loop playsinline preload="none" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0"></video>` : ''}${e.best ? '<span style="position: absolute; left: 8px; top: 8px; background: #EE4224; color: #fff; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px">лучший</span>' : ''}</div>
+    <b style="font-size: 13px">${esc(e.name)}</b><span class="small" style="color: var(--ink2); line-height: 1.4">${esc(e.what || e.text || '')}</span>${e.rules ? `<span class="small muted" style="line-height: 1.4">${esc(e.rules)}</span>` : ''}${e.source ? `<span class="small muted">код: ${esc(e.source)}</span>` : ''}${e.canvas ? `<span class="small muted" style="line-height: 1.4">холст: ${esc(String(e.canvas).split(/, (?=https)/).map((c) => c.replace(/https:\/\/\S+ · /, '')).join(', ').replace(/https:\/\/\S+/, 'холст'))}</span>` : ''}${e.refs ? `<span class="small muted">рилсы: ${esc(e.refs)}</span>` : ''}</div>`;
+}
+function kitBlock(cur, st) {
+  const k = cur.kit, c = st.kit; if (!k && !c) return '';
+  const grid = (list) => `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px">${list.map((e) => kitCard(e)).join('')}</div>`;
+  return `<div class="blk"><span class="lbl">Набор элементов</span>${k?.about ? `<span class="small muted" style="max-width: 760px; line-height: 1.5">${esc(k.about)}</span>` : ''}
+    ${c ? `<div class="row" style="gap: 8px; flex-wrap: wrap; align-items: stretch">${(c.process || []).map((s) => `<div style="flex: 1 1 150px; min-width: 150px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 13px">${s.n}. ${esc(s.name)}</b><span class="small muted" style="line-height: 1.45">${esc(s.text)}</span></div>`).join('')}</div>` : ''}
+    ${k?.moments?.length ? `<b style="font-size: 14px; margin-top: 8px">Моменты рубрики · ${k.moments.length}: у каждого свой вид, рисовать заново нельзя</b>${k.moments.map((m, i) => `<div style="display: flex; flex-direction: column; gap: 8px"><div><b style="font-size: 13px">${i + 1}. ${esc(m.name)}</b> <span class="small muted">· ${esc(m.when)}</span></div>${grid(m.variants || [])}</div>`).join('')}` : ''}
+    ${k?.montage?.length ? `<b style="font-size: 14px; margin-top: 8px">Монтаж: приёмы</b>${grid(k.montage)}` : ''}
+    ${c?.common?.length ? `<b style="font-size: 14px; margin-top: 8px">Общее для всех рубрик · ${c.common.length}</b>${grid(c.common)}` : ''}</div>`;
 }
 // «Шаблон» of a rubric (TEMPLATES.md): its reels are built from this template's scenes.
 function tplBlock(cur, list) {
@@ -5548,7 +5552,7 @@ async function vKnowledge(tab = 'overview', sel) {
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 18px">${[['Зачем', cur.why], ['О чём', cur.about], ['Вид', cur.look]].filter(([, v]) => v).map(([t, v]) => `<div><div class="small muted">${t}</div>${esc(v)}</div>`).join('')}</div>
         <div class="blk"><span class="lbl">Куда идёт</span>${slots.filter((x) => x.rubric === cur.id || x.rubric === cur.name).map((x) => `<div class="li"><span style="width: 160px; font-weight: 600">${esc((plats.find((p) => p.id === x.platform) || {}).name || x.platform || '')}</span><span class="small muted" style="flex: 1; display: inline-flex; gap: 6px; align-items: center">${svg(x.kind || 'photo', 14)}${esc(KIND[x.kind] || '')}</span><span>${DAYS[(x.day || 1) - 1]} ${esc(x.time || '')}</span></div>`).join('') || '<span class="small muted">В ритме её пока нет.</span>'}</div>
         ${tplBlock(cur, plan.templates || [])}
-        ${kitBlock(cur)}
+        ${kitBlock(cur, st)}
         <div class="split" style="gap: 24px"><div class="blk" style="flex: 1"><span class="lbl">Правила рубрики</span>${(cur.rules || []).map((x) => `<div class="li">${x.lock ? '🔒 ' : ''}${esc(x.text || x)}</div>`).join('') || (cur.approve ? '' : '<span class="small muted">—</span>')}${cur.approve?.name ? `<div class="li">✓ Согласует по ссылке: <b>${esc(cur.approve.name)}</b>${cur.approve.note ? ` <span class="small muted">· ${esc(cur.approve.note)}</span>` : ''}<span class="small muted" style="margin-left: auto">ссылка на неделю, без входа</span></div>` : ''}</div><div class="blk" style="flex: 1"><span class="lbl">Серии</span>${(cur.series || []).map((x) => `<div class="li">${esc(x)}</div>`).join('') || '<span class="small muted">—</span>'}</div></div></div></div>`; }
   else if (tab === 'rhythm') body = `<div style="display: flex; flex-direction: column; gap: 18px"><div class="muted">${esc(st.rhythm?.season ? 'Сезон: ' + st.rhythm.season + '. ' : '')}Каждая ячейка становится пустым местом в Календаре — его Claude предлагает заполнить.</div>${week()}${balance()}<div class="row" style="gap: 8px">${ask('Поправь ритм под доли рубрик')}${ask('Сделай ритм на межсезонье')}</div></div>`;
   else body = `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
