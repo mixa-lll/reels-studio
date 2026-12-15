@@ -101,7 +101,7 @@ const GRAPH = 'https://graph.instagram.com/v23.0';
 // to the server's own data (never under projects/, which the studio serves), readable only by it.
 let TOKENS = '';
 export const setTokenFile = (f) => { TOKENS = f; };
-// my.gudauri → IG_TOKEN_MY__GUDAURI, my_gudauri → IG_TOKEN_MY_GUDAURI: a dot is a double underscore.
+// mygudauri_ru → IG_TOKEN_MYGUDAURI_RU; an account with a dot (a.b) → IG_TOKEN_A__B: a dot is a double underscore.
 const envName = (account) => `IG_TOKEN_${String(account).toUpperCase().replace(/\./g, '__')}`;
 const saved = () => (TOKENS ? readJson(TOKENS, {}) : {});
 export const tokenFor = (account) => saved()[account]?.token || process.env[envName(account)] || '';
