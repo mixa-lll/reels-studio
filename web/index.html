@@ -599,7 +599,7 @@
   .ln-chip .t { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; min-width: 0; }
   .ln-chip .t span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ln-chip .m { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
-  .ln-grid.mo .ln-cell { gap: 4px; padding: 6px; min-height: 132px; }
+  .ln-grid.mo .ln-cell { gap: 4px; padding: 6px; min-height: 96px; }
   .ln-grid.mo .ln-chip { gap: 1px; padding: 4px 6px; }
   .ln-grid.mo .ln-chip .m { gap: 8px; min-width: 0; }
   .ln-grid.mo .ln-chip .mt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -608,15 +608,23 @@
   .ln-grid.mo .ln-chip .t { align-items: flex-start; line-height: 1.3; }
   .ln-grid.mo .ln-chip .t .rsq { margin-top: 4px; }
   .ln-grid.mo .ln-chip .t span:last-child { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-  .ln-chip.mc { overflow: hidden; flex-direction: row; align-items: flex-start; gap: 8px; background: #fff; border: 1px solid #E6E6E2; border-left: 4px solid var(--rc, #D4D4D4); border-radius: 8px; padding: 5px 6px 5px 5px; }
-  .ln-chip.mc.idea { border: 1.5px dashed #B5B5B0; border-left: 4px solid var(--rc, #D4D4D4); }
-  .ln-chip .mth { flex: none; border-radius: 6px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-  .ln-chip .mtx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .ln-chip .mn { font-size: 12.5px; font-weight: 600; line-height: 1.25; overflow-wrap: break-word; }
-  .ln-chip .mm { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
-  .ln-chip.mc .acts { flex-wrap: wrap; gap: 2px 8px; }
-  .ln-chip.mc .ln-acc { margin: 0; }
+  .ln-chip.mc { flex-direction: row; align-items: center; gap: 7px; background: #fff; border: 1px solid #E6E6E2; border-radius: 8px; padding: 4px 6px 4px 4px; overflow: hidden; }
+  .ln-chip.mc.idea { border-style: dashed; border-color: #C9C9C4; background: transparent; }
+  .ln-chip.mc:hover { border-color: #BDBDB8; }
+  .ln-chip .mi { flex: none; width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  .ln-chip .mn { font-size: 12.5px; font-weight: 500; line-height: 1.25; min-width: 0; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ln-chip .mhid { display: none; }
+  .ln-chip .mm { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink2); }
   .ln-chip .mm .sd { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0; }
+  .ln-chip.mc .hb { top: 50%; transform: translateY(-50%); right: 3px; }
+  .ppop { position: fixed; z-index: 70; width: 280px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.14); padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .ppop .pt { font-size: 14px; font-weight: 600; line-height: 1.3; }
+  .ppop .pr { display: flex; align-items: center; gap: 8px; color: var(--ink2); flex-wrap: wrap; }
+  .ppop .pr .ico { display: inline-flex; color: var(--muted); }
+  .ppop .ph { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .ppop .pa { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ppop .pa button { all: unset; cursor: pointer; font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: 8px; border: 1px solid #D6D6D1; }
+  .ppop .pa button.p { background: #171717; color: #fff; border-color: #171717; }
   .ln-chip.pc { background: none; border: 0; padding: 0; gap: 6px; }
   .ln-chip .pp { position: relative; display: block; width: 100%; border-radius: 12px; overflow: hidden; box-sizing: border-box; }
   .ln-chip .pp.idea { border: 1.5px dashed #B5B5B0; }
@@ -5566,6 +5574,7 @@ const planOuts = (x, plats) => x.out?.length ? x.out.filter((o) => o.at) : x.at 
 // План (LeanPlan): ideas on dates first. A hairline month (or week) grid, each item with its rubric,
 // format and stage; ideas dashed, Claude's proposals marked. Rubrics on the right.
 async function vPlan(offset = 0, month = true) {
+  document.querySelectorAll('.ppop').forEach((n) => n.remove());
   title('План');
   const [plan] = await Promise.all([api('/api/plan'), loadItems(), loadIg()]);
   const st = plan.strategy || {};
@@ -5638,16 +5647,11 @@ async function vPlan(offset = 0, month = true) {
   const hb = (x) => canEdit() && !x.proposed ? `<span class="hb">${x.at ? `<button type="button" data-undate="${x.id}" title="Убрать с даты — в «Без даты»" aria-label="Убрать с даты">${svg('xmark', 13)}</button>` : ''}<button type="button" class="danger" data-del="${x.id}" title="Удалить выпуск" aria-label="Удалить">${svg('trash', 13)}</button></span>` : '';
   const acts = (x) => x.proposed && canEdit() ? `<span class="acts"><button type="button" class="ln-act" data-take="${x.id}">взять</button><button type="button" class="ln-act" data-other="${x.id}" style="color: var(--muted)">другую</button></span>` : '';
   const igMark = (x) => x.published?.length ? `<span title="Вышло в Instagram" style="display: inline-flex">${svg('ig', 12)}</span>` : '';
-  // Клетка месяца: маленькое превью формата слева, название справа.
+  // Клетка месяца: только значок формата в цвете рубрики и название; всё остальное — в подсказке при наведении.
   const chipM = (x, c = {pls: []}) => {
-    const f = x.format, tall = f === 'reel' || f === 'story', col = itemRubric(x)?.color || '#A3A3A3', idea = isIdea(x);
-    const bg = x.thumb ? `#E5E5E5 center / cover url('${esc(x.thumb)}')` : idea ? '#F1F1EE' : tall ? col : tint(col);
-    const ink = idea ? '#8A8A8A' : tall ? '#fff' : col;
-    const w = tall ? 24 : 30, h = tall ? 43 : f === 'telegram' ? 22 : 38;
-    return `<a class="ln-chip mc${idea ? ' idea' : ''}" draggable="${canEdit()}" data-id="${x.id}" data-pl="${esc(c.pl || '')}" href="${itemHref(x)}" data-peek="${x.id}" title="${esc(x.title)}" style="--rc: ${esc(col)}">
-      <span class="mth" style="width: ${w}px; height: ${h}px; background: ${bg}; color: ${ink}">${x.thumb ? '' : svg(FK[f] || 'reel', tall ? 14 : 18)}</span>
-      ${hb(x)}<span class="mtx"><span class="mn">${esc(x.title)}</span>
-        <span class="mm">${x.proposed ? '' : `<i class="sd" style="background: ${LIFE_COLOR[x.stage] || '#A3A3A3'}"></i>`}${esc(FN[f] || 'Рилс')}${igMark(x)}${tagH(c.pls)}</span>${acts(x)}${missH(x)}</span></a>`;
+    const f = x.format, col = itemRubric(x)?.color || '#9A9A95', idea = isIdea(x);
+    return `<a class="ln-chip mc${idea ? ' idea' : ''}" draggable="${canEdit()}" data-id="${x.id}" data-pl="${esc(c.pl || '')}" href="${itemHref(x)}" data-peek="${x.id}" aria-label="${esc(x.title)}" style="--rc: ${esc(col)}">
+      ${hb(x)}<span class="mi" style="background: ${idea ? '#fff' : esc(col)}; color: ${idea ? esc(col) : '#fff'}; border: ${idea ? '1.5px dashed ' + esc(col) : '0'}">${svg(FK[f] || 'reel', 13)}</span><span class="mn">${esc(x.title)}</span><span class="mhid">${acts(x)}</span></a>`;
   };
   // Большая карточка (боковая панель и неделя): превью, под ним название, рубрика и этап.
   const chip = (x, c = {pls: []}) => {
@@ -5733,6 +5737,32 @@ async function vPlan(offset = 0, month = true) {
   view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); delItem(all.find((y) => y.id === b.dataset.del)); }));
   view.querySelectorAll('.ln-chip[data-id]').forEach((c) => (c.onkeydown = (e) => { if (!canEdit() || (e.key !== 'Delete' && e.key !== 'Backspace')) return; e.preventDefault(); const x = all.find((y) => y.id === c.dataset.id); if (x && !x.proposed) delItem(x); }));
   let drag = null;
+  // Подсказка при наведении на карточку в клетке: формат, рубрика, этап, дата, аккаунты, замысел.
+  let popT = null;
+  const hidePop = () => { clearTimeout(popT); popT = setTimeout(() => document.querySelectorAll('.ppop').forEach((n) => n.remove()), 140); };
+  const showPop = (c) => {
+    clearTimeout(popT); document.querySelectorAll('.ppop').forEach((n) => n.remove());
+    if (document.querySelector('.ln-chip.dragging')) return;
+    const x = all.find((y) => y.id === c.dataset.id); if (!x) return;
+    const r = itemRubric(x), outs = planOuts(x, plats).filter((o) => o.platform).map((o) => plats.find((p) => p.id === o.platform)?.name).filter(Boolean);
+    const about = x.idea?.hook || x.idea?.about || '';
+    const pop = document.createElement('div'); pop.className = 'ppop';
+    pop.innerHTML = `${x.thumb ? `<span style="display: block; height: 120px; border-radius: 8px; background: #E5E5E5 center / cover url('${esc(x.thumb)}')"></span>` : ''}
+      <span class="pt">${esc(x.title)}</span>
+      <span class="pr"><span class="ico">${svg(FK[x.format] || 'reel', 15)}</span>${esc(FN[x.format] || 'Рилс')}${r ? `<span class="rsq" style="background: ${esc(r.color || '#A3A3A3')}; margin-left: 4px"></span>${esc(r.name)}` : ''}</span>
+      <span class="pr">${x.proposed ? 'Предложение Claude' : sdot(x.stage)}${x.at ? `<span>· ${esc(whenText(x.at))}</span>` : ''}</span>
+      ${outs.length ? `<span class="pr">${svg('ig', 14)}${esc([...new Set(outs)].join(', '))}</span>` : ''}
+      ${about ? `<span class="ph">${esc(String(about).slice(0, 160))}${String(about).length > 160 ? '…' : ''}</span>` : ''}
+      <span class="pa"><button type="button" class="p" data-pa="open">Открыть</button>${x.proposed && canEdit() ? '<button type="button" data-pa="take">Взять</button><button type="button" data-pa="other">Другую</button>' : ''}</span>
+      <span class="ph">Перетащите на другой день · правый клик — меню</span>`;
+    document.body.append(pop);
+    const b = c.getBoundingClientRect();
+    let left = b.right + 8; if (left + 280 > innerWidth - 8) left = Math.max(8, b.left - 288);
+    pop.style.left = left + 'px'; pop.style.top = Math.max(8, Math.min(b.top, innerHeight - pop.offsetHeight - 8)) + 'px';
+    pop.onmouseenter = () => clearTimeout(popT); pop.onmouseleave = hidePop;
+    pop.onclick = (e) => { const a = e.target.dataset?.pa; if (!a) return; pop.remove(); if (a === 'open') location.hash = c.getAttribute('href'); else c.querySelector(a === 'take' ? '[data-take]' : '[data-other]')?.click(); };
+  };
+  view.querySelectorAll('.ln-chip.mc').forEach((c) => { c.addEventListener('mouseenter', () => showPop(c)); c.addEventListener('mouseleave', hidePop); c.addEventListener('dragstart', () => document.querySelectorAll('.ppop').forEach((n) => n.remove())); });
   const clearSwap = () => view.querySelectorAll('.ln-chip.swap').forEach((c) => c.classList.remove('swap'));
   view.querySelectorAll('.ln-chip[data-id]').forEach((c) => {
     c.ondragstart = (e) => { drag = {id: c.dataset.id, pl: c.dataset.pl || ''}; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', c.dataset.id); } catch {} setTimeout(() => c.classList.add('dragging'), 0); };
