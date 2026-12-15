@@ -5606,7 +5606,9 @@ async function vPlan(offset = 0, month = true) {
   if (offPl.size >= plats.length) offPl.clear();
   const lanes = multi && pref.by === 'acc', onPl = plats.filter((p) => !offPl.has(p.id));
   const savePref = (v) => { try { localStorage.setItem('planAcc:' + P, JSON.stringify({...pref, off: [...offPl], ...v})); } catch {} };
-  const placed = [...all, ...igAll].flatMap((x) => planOuts(x, plats).filter((o) => !o.platform || !offPl.has(o.platform)).map((o) => ({x, o})));
+  const kindOf = (x) => x.ig || x.stage === 'published' || (x.published || []).length ? 'pub' : (x.stage === 'idea' || x.proposed ? 'idea' : 'made');
+  const offK = new Set(pref.hide || []);
+  const placed = [...all, ...igAll].filter((x) => !offK.has(kindOf(x))).flatMap((x) => planOuts(x, plats).filter((o) => !o.platform || !offPl.has(o.platform)).map((o) => ({x, o})));
   const relKey = (x) => (x.ig ? x.id : x.twin || x.id);
   // Every account a release goes to (twins together), to say which one it is missing.
   const relPl = new Map();
@@ -5673,7 +5675,9 @@ async function vPlan(offset = 0, month = true) {
   const cells = laneWeek ? onPl.map((p, i) => `<div class="ln-lane"><b>${esc(platTag(p))}</b><span class="small muted" style="overflow-wrap: anywhere">${esc(p.account || p.name)}</span><span class="small ${perWeek(p) && platCount(p) < perWeek(p) ? '' : 'muted'}">${platCount(p)}${perWeek(p) ? ' из ' + perWeek(p) : ''}</span></div>${days.map((d) => cell(d, p.id, {top: false, ev: i === 0, h: Math.max(140, Math.round(420 / onPl.length))})).join('')}`).join('')
     : days.map((d) => cell(d)).join('');
   const shown = all.filter((x) => !x.proposed && x.at && x.at.slice(0, 10) >= ymd(days[0]) && x.at.slice(0, 10) <= ymd(days.at(-1)));
-  const undated = all.filter((x) => !x.at && !x.proposed && x.stage !== 'published');
+  const undatedAll = all.filter((x) => !x.at && x.stage !== 'published' && !(x.published || []).length);
+  const ideasU = undatedAll.filter((x) => kindOf(x) === 'idea'), madeU = undatedAll.filter((x) => kindOf(x) === 'made');
+  const tab = pref.tab === 'made' ? 'made' : 'idea', undated = tab === 'made' ? madeU : ideasU;
   const mname = first.toLocaleDateString('ru', {month: 'long'});
   const gen = (m) => m.replace(/ь$/, 'я').replace(/т$/, 'та').replace(/й$/, 'я');
   const range = month ? mname : `${days[0].getDate()} ${gen(days[0].toLocaleDateString('ru', {month: 'long'}))} – ${days[6].getDate()} ${gen(days[6].toLocaleDateString('ru', {month: 'long'}))}`;
@@ -5696,6 +5700,7 @@ async function vPlan(offset = 0, month = true) {
       <span class="ln-seg" style="margin-left: 12px"><a href="#/plan/w" class="${month ? '' : 'on'}">Неделя</a><a href="#/plan" class="${month ? 'on' : ''}">Месяц</a></span>
       ${multi ? `<span class="ln-seg" style="margin-left: 6px"><button type="button" data-by="all" class="${lanes ? '' : 'on'}" title="Каждый выпуск один раз, с метками аккаунтов">Слитно</button><button type="button" data-by="acc" class="${lanes ? 'on' : ''}" title="Каждый аккаунт отдельно">По аккаунтам</button></span>
       <span style="display: inline-flex; gap: 4px">${plats.map((p) => `<button type="button" class="ln-accb ${offPl.has(p.id) ? '' : 'on'}" data-acc="${esc(p.id)}" aria-pressed="${!offPl.has(p.id)}" title="${esc(p.name)}${p.account ? ' · ' + esc(p.account) : ''}">${esc(platTag(p))}</button>`).join('')}</span>` : ''}
+      <span style="display: inline-flex; gap: 4px; margin-left: 6px" aria-label="Что показывать в календаре">${[['pub', 'Вышло', 'Уже опубликовано'], ['made', 'Готово', 'Сделано, но ещё не вышло — стоит на дне выхода'], ['idea', 'Идеи', 'Идеи, поставленные на день']].map(([k, n, t]) => `<button type="button" class="ln-accb ${offK.has(k) ? '' : 'on'}" data-kind="${k}" aria-pressed="${!offK.has(k)}" title="${t}" style="width: auto; padding: 0 10px">${n}</button>`).join('')}</span>
       <span style="display: inline-flex; gap: 2px; margin-left: 6px"><a class="ln-btn g s" href="${base}${offset - 1}" aria-label="Назад">‹</a><a class="ln-btn g s" href="${base.slice(0, -1)}">Сейчас</a><a class="ln-btn g s" href="${base}${offset + 1}" aria-label="Вперёд">›</a></span>
       <span style="flex: 1"></span>${canEdit() ? `<button type="button" class="ln-btn p" id="lay">${svg('idea', 14)}Собрать контент-план</button>` : ''}</div>
     <div style="flex: 1; display: flex; min-height: 0">
@@ -5707,7 +5712,7 @@ async function vPlan(offset = 0, month = true) {
       <aside class="ln-aside">
         <div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; align-items: center"><b style="font-weight: 600">Рубрики</b><span class="muted" style="margin-left: auto; font-size: 12px">${month ? 'в этом месяце' : 'на этой неделе'}</span></div>
           <div class="rchips">${rubs || '<span class="small muted">Рубрик пока нет.</span>'}${canEdit() ? '<a href="#" id="addRub" style="color: #2F6FEB; border-style: dashed">+ Рубрика</a>' : ''}</div></div>
-        <div class="ln-drop" data-day="" style="display: flex; flex-direction: column; gap: 10px; border-radius: 10px; padding: 2px"><div style="display: flex; align-items: center"><b style="font-weight: 600">Без даты</b><span class="muted" style="margin-left: auto; font-size: 12px">${undated.length}</span></div><span class="small muted" style="line-height: 1.45">Идеи и выпуски без даты. Берите за карточку и кладите на день в календаре.</span><div class="pgrid">${undated.slice(0, 8).map((x) => chip(x)).join('')}</div>${undated.length > 8 ? `<a class="small muted" href="#/all">ещё ${undated.length - 8} — в Выпусках</a>` : ''}</div>
+        <div class="ln-drop" data-day="" style="display: flex; flex-direction: column; gap: 10px; border-radius: 10px; padding: 2px"><span class="ln-seg" style="align-self: stretch"><button type="button" data-tab="idea" class="${tab === 'idea' ? 'on' : ''}" style="flex: 1">Идеи · ${ideasU.length}</button><button type="button" data-tab="made" class="${tab === 'made' ? 'on' : ''}" style="flex: 1">Готово, не вышло · ${madeU.length}</button></span><span class="small muted" style="line-height: 1.45">${tab === 'idea' ? 'Что ещё не снято. Берите за карточку и кладите на день — получится план.' : 'Снято или собрано, но не выложено. Положите на день, когда выложите, — или верните в идеи.'}</span><div class="pgrid">${undated.slice(0, 40).map((x) => chip(x)).join('') || '<span class="small muted">Пусто.</span>'}</div>${undated.length > 40 ? `<a class="small muted" href="#/all">ещё ${undated.length - 40} — в Выпусках</a>` : ''}</div>
         ${multi ? `<div style="display: flex; flex-direction: column"><div style="display: flex; align-items: center"><b style="font-weight: 600">Аккаунты</b><span class="muted" style="margin-left: auto; font-size: 12px">${month ? 'в этом месяце' : 'на этой неделе'}</span></div>
           ${plats.map((p) => `<div style="display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid #F0F0F0; font-size: 13px; ${offPl.has(p.id) ? 'opacity: .45' : ''}"><span class="ln-acc">${esc(platTag(p))}</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${esc(p.name)} <span class="muted">${esc(p.account || '')}</span></span><span class="muted" style="font-size: 12px">${platCount(p)}${!month && perWeek(p) ? ' из ' + perWeek(p) : ''}</span></div>`).join('')}
           ${canEdit() ? twinBox() : ''}</div>` : ''}
@@ -5730,6 +5735,8 @@ async function vPlan(offset = 0, month = true) {
   $('#addRub')?.addEventListener('click', async (e) => { e.preventDefault(); const name = prompt('Название рубрики'); if (!name?.trim()) return; const {rubric} = await post('/api/strategy/edit', {rubric: {name}}); location.hash = '#/rubric/' + rubric.id; });
   view.querySelectorAll('[data-take]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); e.stopPropagation(); b.disabled = true; await post('/api/items/set', {id: b.dataset.take, take: true}); toast('Взято в план'); redraw(); }));
   view.querySelectorAll('[data-other]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const x = all.find((y) => y.id === b.dataset.other); sessionStorage.setItem('planAsk', JSON.stringify({text: `Замени идею «${x.title}» на ${(x.at || '').slice(0, 10)} другой — той же рубрики, не повторяя уже вышедшее. Старую убери из ideas.md, новую добавь в «My ideas» с теми же Date: и Rubric:.`, shown: `Другую вместо «${x.title}»`})); location.hash = '#/plan/draft'; }));
+  view.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => { const k = b.dataset.kind; if (offK.has(k)) offK.delete(k); else offK.add(k); savePref({hide: [...offK]}); redraw(); }));
+  view.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { savePref({tab: b.dataset.tab}); redraw(); }));
   view.querySelectorAll('[data-by]').forEach((b) => (b.onclick = () => { savePref({by: b.dataset.by}); redraw(); }));
   view.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => { const id = b.dataset.acc; if (offPl.has(id)) offPl.delete(id); else if (offPl.size < plats.length - 1) offPl.add(id); savePref({}); redraw(); }));
   $('#twinGo')?.addEventListener('click', async () => { const a = $('#twinA').value, b = $('#twinB').value; if (!a || !b || a === b) return toast('Выберите две разные версии'); await post('/api/items/set', {id: a, twin: b}); toast('Связано: один выпуск'); redraw(); });
