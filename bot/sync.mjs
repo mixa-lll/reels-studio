@@ -62,6 +62,8 @@ inbox/
 *.zip
 *.part
 .DS_Store
+# The kit's clips are tiny (tens of KB) and every computer needs them.
+!design-system/kits/**/*.mp4
 `;
 
 const readJson = (f, fallback) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return fallback; } };
