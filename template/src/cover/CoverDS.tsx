@@ -80,7 +80,10 @@ export const CoverDS: React.FC<CoverProps> = (p) => {
       {behind ? (
         <>
           <Photo src={p.frame} style={{filter: 'brightness(.72) saturate(.85)'}} />
-          {p.zone === 'word' && <div style={{position: 'absolute', left: 0, top: G.zone.y, width: 1080, textAlign: 'center', fontSize: fit(p.zoneText || '', G.zone.word, 950, 0.66), fontWeight: 800, letterSpacing: '-0.055em', lineHeight: 0.9, color: '#fff', whiteSpace: 'nowrap'}}>{p.zoneText}</div>}
+          {p.zone === 'word' && <div style={{position: 'absolute', left: 0, top: G.zone.y, width: 1080, textAlign: 'center', fontWeight: 800, letterSpacing: '-0.055em', lineHeight: 0.9, color: '#fff', whiteSpace: 'nowrap'}}>
+            {/* «открытие\nсезона»: каждая строка своим кеглем во всю ширину */}
+            {(p.zoneText || '').split('\n').map((l, i) => <div key={i} style={{fontSize: fit(l, G.zone.word, 950, 0.66)}}>{l}</div>)}
+          </div>}
           {p.zone === 'number' && <div style={{position: 'absolute', left: 0, top: G.zone.y, width: 1080, textAlign: 'center', fontSize: fit(p.zoneText || '', G.zone.number), fontWeight: 300, letterSpacing: '-0.055em', lineHeight: 0.9, color: '#fff', whiteSpace: 'nowrap'}}>{p.zoneText}</div>}
           {p.zone === 'list' && (
             <div style={{position: 'absolute', left: G.zone.list.x, top: G.zone.list.y, width: 860, fontSize: G.zone.list.font, fontWeight: 500, lineHeight: 1.12, letterSpacing: '-0.04em', color: 'rgba(255,255,255,.9)'}}>
