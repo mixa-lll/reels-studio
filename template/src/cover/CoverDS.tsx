@@ -12,7 +12,7 @@ import G from './geometry.json';
 export type CoverProps = {
   rubric: 'useful' | 'news' | 'memes' | 'beauty';
   /** What stands behind the host: a word, a number, a list or nothing (the photo alone). */
-  zone: 'word' | 'number' | 'list' | 'none';
+  zone: 'word' | 'number' | 'list' | 'plates' | 'none';
   zoneText?: string;
   items?: string[];
   /** The type label: «Полезное», «Новость · 21 ноября». Memes and beauty have none. */
@@ -90,6 +90,12 @@ export const CoverDS: React.FC<CoverProps> = (p) => {
               {(p.items || []).slice(0, 4).map((t, i) => <div key={i} style={{opacity: [1, 0.6, 0.35, 0.18][i]}}>{t}</div>)}
             </div>
           )}
+          {p.zone === 'plates' && (p.items || []).slice(0, 4).map((t, i) => {
+            // факты плоскими плашками вокруг головы, за ведущим: первая красная, остальные белые; слева-справа лесенкой
+            const pos = [{left: 64, top: 470}, {right: 64, top: 590}, {left: 64, top: 700}, {right: 64, top: 860}][i];
+            return <div key={i} style={{position: 'absolute', ...pos, padding: i ? '14px 28px 18px' : '18px 34px 22px', borderRadius: 14, background: i ? SNOW : RED, color: i ? INK : '#fff',
+              fontSize: i ? 64 : 92, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1, whiteSpace: 'nowrap'}}>{t}</div>;
+          })}
           <Img src={p.person!} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, objectFit: 'cover'}} />  {/* ведущий в своём свете, фон чуть темнее (.88): сильнее — Миша «светится», так же — тёмный */}
           <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(21,22,18,0) 42%, rgba(21,22,18,0.92) 100%)'}} />
         </>

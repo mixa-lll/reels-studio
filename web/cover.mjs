@@ -158,9 +158,10 @@ export function designsFor(rubric, text, person) {
     if (text.zone) out.push({id: 'word', name: rubric === 'news' ? 'Б · слово за ведущим' : 'А · слово за ведущим', note: 'Основной для полезного: слово за головой.', props: z('word', text.zone)});
     if (text.zoneAlt) out.push({id: 'sign', name: rubric === 'news' ? 'Б · число за ведущим' : 'А · знак вместо слова', note: 'Короче и крупнее — читается и в сетке.', props: z(rubric === 'news' ? 'number' : 'word', text.zoneAlt)});
     if (text.items?.length > 1) out.push({id: 'list', name: 'В · список за ведущим', note: 'Когда в ролике перечень.', props: z('list', '', {items: text.items.slice(0, 4)})});
+    if (text.items?.length > 1) out.push({id: 'plates', name: 'Д · плашки за ведущим', note: 'Факты плашками вокруг головы, за ведущим; первая красная.', props: z('plates', '', {items: text.items.slice(0, 4)})});
   }
   out.push({id: 'photo', name: 'Г · кадр целиком', note: person ? 'Чище: без слова, держится на заголовке.' : 'Нет выреза ведущего — кадр целиком.', props: z('none', '')});
-  return out.slice(0, 4);
+  return out.slice(0, 5);
 }
 
 function dataUri(file, mime) { return `data:${mime};base64,${readFileSync(file).toString('base64')}`; }
