@@ -90,7 +90,7 @@ export const CoverDS: React.FC<CoverProps> = (p) => {
               {(p.items || []).slice(0, 4).map((t, i) => <div key={i} style={{opacity: [1, 0.6, 0.35, 0.18][i]}}>{t}</div>)}
             </div>
           )}
-          <Img src={p.person!} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, objectFit: 'cover'}} />
+          <Img src={p.person!} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, objectFit: 'cover', filter: 'brightness(.72) saturate(.85)'}} />  {/* ведущий тем же светом, что фон: иначе лицо «светится» */}
           <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(21,22,18,0) 42%, rgba(21,22,18,0.92) 100%)'}} />
         </>
       ) : (
