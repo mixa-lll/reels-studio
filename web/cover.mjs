@@ -165,7 +165,8 @@ export function designsFor(rubric, text, person) {
 
 function dataUri(file, mime) { return `data:${mime};base64,${readFileSync(file).toString('base64')}`; }
 
-const labelOf = (rubric, {plate, date} = {}) => rubric === 'news' ? `Новость${date ? ' · ' + date : ''}` : plate || RUBRIC_NAMES[rubric] || '';
+// --plate overrides the news label too: an English reel gets «News · 20 December», not «Новость».
+const labelOf = (rubric, {plate, date} = {}) => rubric === 'news' ? plate || `Новость${date ? ' · ' + date : ''}` : plate || RUBRIC_NAMES[rubric] || '';
 
 /** Refuses a text that would not fit the fixed places (nothing is ever shrunk to fit). */
 export function checkText(text, rubric, {plate, date} = {}) {
