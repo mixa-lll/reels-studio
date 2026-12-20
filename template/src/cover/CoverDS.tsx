@@ -79,7 +79,7 @@ export const CoverDS: React.FC<CoverProps> = (p) => {
     <AbsoluteFill style={{background: INK, fontFamily: F, overflow: 'hidden'}}>
       {behind ? (
         <>
-          <Photo src={p.frame} style={{filter: 'brightness(.72) saturate(.85)'}} />
+          <Photo src={p.frame} style={{filter: 'brightness(.88)'}} />
           {p.zone === 'word' && <div style={{position: 'absolute', left: 0, top: G.zone.y, width: 1080, textAlign: 'center', fontWeight: 800, letterSpacing: '-0.055em', lineHeight: 0.9, color: '#fff', whiteSpace: 'nowrap'}}>
             {/* «открытие\nсезона»: каждая строка своим кеглем во всю ширину */}
             {(p.zoneText || '').split('\n').map((l, i) => <div key={i} style={{fontSize: fit(l, G.zone.word, 950, 0.66)}}>{l}</div>)}
@@ -90,7 +90,7 @@ export const CoverDS: React.FC<CoverProps> = (p) => {
               {(p.items || []).slice(0, 4).map((t, i) => <div key={i} style={{opacity: [1, 0.6, 0.35, 0.18][i]}}>{t}</div>)}
             </div>
           )}
-          <Img src={p.person!} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, objectFit: 'cover', filter: 'brightness(.72) saturate(.85)'}} />  {/* ведущий тем же светом, что фон: иначе лицо «светится» */}
+          <Img src={p.person!} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, objectFit: 'cover'}} />  {/* ведущий в своём свете, фон чуть темнее (.88): сильнее — Миша «светится», так же — тёмный */}
           <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(21,22,18,0) 42%, rgba(21,22,18,0.92) 100%)'}} />
         </>
       ) : (
