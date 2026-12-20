@@ -92,9 +92,9 @@ export const CoverDS: React.FC<CoverProps> = (p) => {
           )}
           {p.zone === 'plates' && (p.items || []).slice(0, 4).map((t, i) => {
             // факты плоскими плашками вокруг головы, за ведущим: первая красная, остальные белые; слева-справа лесенкой
-            const pos = [{left: 64, top: 470}, {right: 64, top: 590}, {left: 64, top: 700}, {right: 64, top: 860}][i];
-            return <div key={i} style={{position: 'absolute', ...pos, padding: i ? '14px 28px 18px' : '18px 34px 22px', borderRadius: 14, background: i ? SNOW : RED, color: i ? INK : '#fff',
-              fontSize: i ? 64 : 92, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1, whiteSpace: 'nowrap'}}>{t}</div>;
+            const pos = [{left: 64, top: 430}, {right: 64, top: 560}, {right: 64, top: 725}, {left: 64, top: 760}][i];  // голова посередине: слева одна, справа столбиком
+            return <div key={i} style={{position: 'absolute', ...pos, maxWidth: i ? 400 : 330, padding: i ? '16px 26px 20px' : '18px 30px 22px', borderRadius: 14, background: i ? SNOW : RED, color: i ? INK : '#fff',
+              fontSize: i ? 46 : 56, fontWeight: i ? 600 : 800, letterSpacing: '-0.035em', lineHeight: 1.08, whiteSpace: 'pre-line'}}>{t}</div>;
           })}
           <Img src={p.person!} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, objectFit: 'cover'}} />  {/* ведущий в своём свете, фон чуть темнее (.88): сильнее — Миша «светится», так же — тёмный */}
           <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(21,22,18,0) 42%, rgba(21,22,18,0.92) 100%)'}} />
