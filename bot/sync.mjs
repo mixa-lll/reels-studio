@@ -379,6 +379,10 @@ const reelNames = (projectDir) => {
 const evicted = (proj) => readJson(local(proj, 'evicted.json'), {});
 const unmarkEvicted = (proj, reel) => { const e = evicted(proj); if (e[reel]) { delete e[reel]; writeJson(local(proj, 'evicted.json'), e); } };
 export const isEvicted = (reelDir) => Boolean(evicted(projectOf(reelDir))[basename(reelDir)]);
+// A reel whose media moved to the Bank (bot/disks.mjs) is handled like an evicted one: the sync
+// does not take its missing files for deleted ones; bringing them back clears the mark.
+export const markEvicted = (reelDir) => { const proj = projectOf(reelDir), e = evicted(proj); e[basename(reelDir)] = Date.now(); writeJson(local(proj, 'evicted.json'), e); };
+export const unmarkEvictedReel = (reelDir) => unmarkEvicted(projectOf(reelDir), basename(reelDir));
 
 // Reels not opened here for EVICT_DAYS keep their media only in the cloud: files the cloud is known
 // to have leave this disk; opening the reel brings them back. Returns bytes freed.

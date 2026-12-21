@@ -116,6 +116,17 @@
   .sharedin .btns { display: none; }
   .msg.offer { align-self: flex-start; background: transparent; border: 1px dashed var(--line); display: flex; flex-direction: column; gap: 8px; white-space: normal; }
   .msg.offer .src { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  /* Disks and the Bank on «Файлы и место» (bot/disks.mjs). */
+  .disks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .disk { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; background: var(--card); }
+  .disk.bank { border-color: var(--ink); }
+  .disk .bar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; }
+  .disk .bar i { display: block; height: 100%; background: var(--ink); }
+  .disk.full .bar i { background: #C0392B; }
+  .where { display: inline-flex; gap: 4px; }
+  .where span { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--soft); color: var(--ink2); white-space: nowrap; }
+  .where span.off { background: transparent; border: 1px dashed var(--line); color: var(--muted); }
+  .month { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 14px 0 4px; }
   form.send { border-top: 1px solid var(--line); padding: 10px 24px calc(10px + env(safe-area-inset-bottom)); }
   form.send .in { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
   form.send .files { max-width: 760px; margin: 0 auto 8px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -6577,12 +6588,38 @@ async function vFiles() {
   const pol = s.policy;
   const used = OV.disk.total - OV.disk.free;
   const sw = (k, on, text) => `<div class="li"><button type="button" class="sw" role="switch" aria-checked="${on}" data-pol="${k}" ${isOwner() ? '' : 'disabled'} aria-label="${esc(text)}"></button><span style="flex: 1">${text}</span></div>`;
+  // Disks at the top: this Mac and the external ones, the Bank marked; reels by month with where they are.
+  const ds = s.disks || [];
+  const bank = ds.find((d) => d.bank);
+  const disksHtml = ds.map((d) => { const pct = d.total ? Math.round((d.total - d.free) / d.total * 100) : 0; return `<div class="disk ${d.bank ? 'bank' : ''} ${pct >= 90 ? 'full' : ''}"><div class="row" style="justify-content: space-between; gap: 8px"><b>${esc(d.name)}</b>${d.bank ? '<span class="chip">Банк</span>' : ''}</div><div class="bar" role="img" aria-label="Занято ${pct}%"><i style="width: ${pct}%"></i></div><span class="small muted">свободно ${mb(d.free)} из ${mb(d.total)}</span>${!d.mac && !d.bank && !bank && isOwner() ? `<button type="button" class="btn" data-mkbank="${esc(d.name)}" style="min-height: 34px; font-size: 13px">Сделать Банком</button>` : ''}</div>`; }).join('')
+    + (ds.some((d) => !d.mac) ? '' : `<div class="disk" style="border-style: dashed"><b>Банк не подключён</b><span class="small muted">Подключи внешний диск — он станет Банком: туда копируются рилсы, а с Мака их можно убрать только после проверенной копии.</span></div>`);
+  const toBank = s.reels.filter((r) => !r.job && (!r.bank?.copied || r.bank.changed));
+  const pctOf = (j) => j.total ? Math.floor(j.done / j.total * 100) : 0;
+  const JOB = {copy: 'копирую на Банк', offload: 'проверяю и убираю с Мака', back: 'возвращаю с Банка'};
+  const where = (r) => {
+    const b = r.bank || {};
+    if (r.job && !r.job.end) return `<span class="small" style="white-space: nowrap">${r.job.waiting ? 'в очереди' : `${JOB[r.job.action]} · ${pctOf(r.job)}%`}</span>`;
+    if (r.job?.error) return `<span class="small" style="color: #C0392B" title="${esc(r.job.error)}">${esc(r.job.error)}</span>`;
+    return `<span class="where">${b.offloaded ? `<span class="off" title="Тяжёлые файлы убраны с Мака">Mac</span>` : '<span>Mac</span>'}${b.copied ? `<span class="${b.changed ? 'off' : ''}" title="${b.changed ? 'Копия старше рилса' : 'Копия проверена'}${b.at ? ' · ' + new Date(b.at).toLocaleDateString('ru') : ''}">Банк</span>` : ''}</span>`;
+  };
+  const sbtn = (t, a, id, title = '') => `<button type="button" class="btn" data-bank="${a}" data-reel="${esc(id)}" style="min-height: 34px; font-size: 13px" ${title ? `title="${esc(title)}"` : ''}>${t}</button>`;
+  const bankBtns = (r) => {
+    const b = r.bank || {};
+    if (!isOwner() || !bank || (r.job && !r.job.end)) return '';
+    if (b.offloaded) return b.connected ? sbtn('Вернуть на Мак', 'back', r.id) : '';
+    if (!b.copied || b.changed) return sbtn('На Банк', 'copy', r.id);
+    return b.connected ? sbtn('Убрать с Мака', 'offload', r.id, `Освободит место: копия на Банке проверена${b.at ? ' ' + new Date(b.at).toLocaleDateString('ru') : ''}`) : '';
+  };
+  const monthOf = (t) => { const x = new Date(t || 0).toLocaleDateString('ru', {month: 'long', year: 'numeric'}).replace(/\s*г\.?$/, ''); return x[0].toUpperCase() + x.slice(1); };
+  const months = [];
+  for (const r of [...s.reels].sort((a, b) => (b.updated || 0) - (a.updated || 0))) { const m = monthOf(r.updated); (months.at(-1)?.[0] === m ? months.at(-1)[1] : (months.push([m, []]), months.at(-1)[1])).push(r); }
   view.innerHTML = `<div class="page">
-    <div class="row" style="justify-content: space-between"><div><div class="small muted">Проект</div><h1>Файлы и место</h1></div>${isOwner() && s.reclaim ? `<button type="button" class="btn dark" id="freeAll">Освободить ${mb(s.reclaim)}</button>` : ''}</div>
+    <div class="row" style="justify-content: space-between"><div><div class="small muted">Проект</div><h1>Файлы и место</h1></div><span class="row" style="gap: 8px">${isOwner() && bank && toBank.length ? `<button type="button" class="btn" id="allBank">Скопировать на Банк: ${toBank.length}</button>` : ''}${isOwner() && s.reclaim ? `<button type="button" class="btn dark" id="freeAll">Освободить ${mb(s.reclaim)}</button>` : ''}</span></div>
+    <div class="disks">${disksHtml}</div>
     <p class="small muted" style="margin: -6px 0 14px">${s.reclaim ? `Сейчас можно освободить ${mb(s.reclaim)} — это черновые копии старых версий.` : 'Лишнего сейчас нет.'}${s.trash ? ` В корзине студии ${mb(s.trash)} — их можно вернуть 30 дней, потом корзина очищается сама.` : ''}</p>
     <div class="split">
-      <section class="grow card"><div class="row" style="justify-content: space-between"><h2>Больше всего места</h2><span class="small muted">проект ${mb(s.total)} · диск ${mb(used)} из ${mb(OV.disk.total)}</span></div>
-        ${s.reels.map((r) => `<div class="li"><a href="#/reel/${r.id}" style="flex: 1; min-width: 180px; text-decoration: none"><b>${esc(r.num)}</b> ${esc(r.title)}</a><span class="small muted">${r.packed ? '<span class="chip">упакован</span> ' : ''}версии ${mb(r.versions)} · исходники ${mb(r.sources)}${r.reclaim ? ` · лишнее ${mb(r.reclaim)}` : ''}</span>${isOwner() && r.reclaim ? `<button type="button" class="btn" data-free="${esc(r.id)}" style="min-height: 34px; font-size: 13px">Освободить</button>` : ''}${isOwner() && r.trash ? `<button type="button" class="btn" data-restore="${esc(r.id)}" style="min-height: 34px; font-size: 13px" title="Вернуть из корзины ${mb(r.trash)}">Вернуть</button>` : ''}</div>`).join('')}
+      <section class="grow card"><div class="row" style="justify-content: space-between"><h2>Рилсы</h2><span class="small muted">проект ${mb(s.total)} · диск ${mb(used)} из ${mb(OV.disk.total)}</span></div>
+        ${months.map(([m, rs]) => `<div class="month">${esc(m)}</div>` + rs.map((r) => `<div class="li"><a href="#/reel/${r.id}" style="flex: 1; min-width: 180px; text-decoration: none"><b>${esc(r.num)}</b> ${esc(r.title)}</a>${where(r)}${bankBtns(r)}<span class="small muted">${r.packed ? '<span class="chip">упакован</span> ' : ''}версии ${mb(r.versions)} · исходники ${mb(r.sources)}${r.reclaim ? ` · лишнее ${mb(r.reclaim)}` : ''}</span>${isOwner() && r.reclaim ? `<button type="button" class="btn" data-free="${esc(r.id)}" style="min-height: 34px; font-size: 13px">Освободить</button>` : ''}${isOwner() && r.trash ? `<button type="button" class="btn" data-restore="${esc(r.id)}" style="min-height: 34px; font-size: 13px" title="Вернуть из корзины ${mb(r.trash)}">Вернуть</button>` : ''}</div>`).join('')).join('')}
         <div class="li"><span style="flex: 1">Входящие файлы</span><span class="small muted">${mb(s.inbox)}</span></div></section>
       <section class="side2 card"><h2>Как экономим место</h2>
         ${sw('keepPrevious', pol.keepPrevious, 'Пока рилс в работе — прошлая версия хранится целиком, чтобы сравнить: всего две версии')}
@@ -6604,6 +6641,15 @@ async function vFiles() {
   });
   view.querySelectorAll('[data-pol]').forEach((b) => (b.onclick = async () => { const on = b.getAttribute('aria-checked') !== 'true'; await post('/api/policy', b.dataset.pol === 'pack' ? {packAfterDays: on ? 14 : 0} : {[b.dataset.pol]: on}); vFiles(); }));
   view.querySelectorAll('[data-restore]').forEach((b) => (b.onclick = async () => { b.disabled = true; const {restored} = await post('/api/reel/restore', {reel: b.dataset.restore}); toast(restored ? `Вернули из корзины: ${restored}` : 'В корзине уже ничего нет'); sidebar(); vFiles(); }));
+  view.querySelectorAll('[data-mkbank]').forEach((b) => (b.onclick = async () => { if (!confirm(`Сделать «${b.dataset.mkbank}» Банком? На диск запишется маленький файл-метка, копии рилсов лягут в папку «Рилсы».`)) return; b.disabled = true; await post('/api/disks/bank', {name: b.dataset.mkbank}).catch((e) => toast(e.message)); vFiles(); }));
+  view.querySelectorAll('[data-bank]').forEach((b) => (b.onclick = async () => {
+    const a = b.dataset.bank;
+    if (a === 'offload' && !confirm('Убрать тяжёлые файлы рилса с Мака? Сначала каждый файл ещё раз сверится с копией на Банке; кадры, тексты и код останутся. Вернуть можно кнопкой, когда Банк подключён.')) return;
+    b.disabled = true; await post('/api/bank', {reel: b.dataset.reel, action: a}).catch((e) => toast(e.message)); vFiles();
+  }));
+  $('#allBank')?.addEventListener('click', async () => { const {queued} = await post('/api/bank', {action: 'copy'}); toast(`На Банк в очереди: ${queued}`); vFiles(); });
+  // While copies run, the page follows them.
+  if (s.reels.some((r) => r.job && !r.job.end)) setTimeout(() => { if (location.hash.endsWith('/files')) vFiles(); }, 1500);
   view.querySelectorAll('[data-free]').forEach((b) => (b.onclick = async () => { b.disabled = true; const {freed} = await post('/api/free', {reel: b.dataset.free}); toast(freed ? `Освобождено ${mb(freed)}` : 'Здесь уже нечего освобождать'); sidebar(); vFiles(); }));
   $('#freeAll')?.addEventListener('click', async () => { if (!confirm(`Освободить ${mb(s.reclaim)}? Черновые копии старых версий уйдут в корзину студии на 30 дней; обложки и снимки кода останутся.`)) return; const {freed} = await post('/api/free', {}); toast(freed ? `Освобождено ${mb(freed)}` : 'Нечего освобождать'); sidebar(); vFiles(); });
 }
