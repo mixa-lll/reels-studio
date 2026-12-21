@@ -1353,6 +1353,16 @@
   .pg.wide .icard:hover { background: #1A1A1E; box-shadow: none; }
   .pg.wide .icard b { font-size: 14px; line-height: 19px; font-weight: 800; }
   .pg.wide .icard.idea { border: 1px dashed var(--line); background: transparent; }
+  /* «этот компьютер» in the rail: an icon with the online dot; its menu opens to the right */
+  nav.side.rail #devSide { flex: none; }
+  nav.side.rail .devw { padding: 0; }
+  nav.side.rail .dev { position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; font-size: 0; justify-content: center; color: var(--muted); }
+  nav.side.rail .dev:hover { background: var(--hov); color: var(--ink); }
+  nav.side.rail .dev::before { content: ''; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14v10H5zM2 19h20'/%3E%3C/svg%3E") center / contain no-repeat; }
+  nav.side.rail .dev i { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; }
+  nav.side.rail .dev .chev { display: none; }
+  nav.side.rail .devm { top: auto; bottom: 0; left: calc(100% + 8px); }
+  @media (max-width: 860px) { nav.side.rail .dev { width: auto; font-size: 13px; padding: 0 12px; gap: 10px; justify-content: flex-start; } nav.side.rail .dev i { position: static; } nav.side.rail .devm { left: 0; bottom: 100%; } }
 </style>
 <script src="/preview.js"></script>
 </head>
@@ -1676,7 +1686,7 @@ function deviceChip() {
   const others = (DEVICES || []).filter((d) => d.node !== DEVICE.node);
   const sy = DEVICE.sync;
   const syncLine = !sy?.repo ? 'Проект не подключён к синхронизации (scripts/sync-setup.mjs).' : sy.error ? `Синхронизация: ошибка — ${sy.error}` : sy.at ? `Синхронизировано ${ago(sy.at)}` : 'Синхронизация…';
-  return `<div class="devw"><button type="button" class="dev" data-devbtn aria-haspopup="true" aria-expanded="false" title="Этот компьютер"><i></i>${esc(DEVICE.name)}${others.length ? '<span class="chev">▾</span>' : ''}</button></div>`
+  return `<div class="devw"><button type="button" class="dev" data-devbtn aria-haspopup="true" aria-expanded="false" title="${esc(DEVICE.name)} — этот компьютер"><i></i>${esc(DEVICE.name)}${others.length ? '<span class="chev">▾</span>' : ''}</button></div>`
     + `<template data-devmenu><div class="devm" role="menu"><p>Работа идёт на компьютере, с которого открыта студия.</p>
       ${(DEVICES || []).map((d) => d.node === DEVICE.node ? `<a class="on" role="menuitem" href="#" data-devclose><i></i>${esc(d.name)}<small>этот</small></a>` : `<a role="menuitem" href="${devHref(d.node)}" class="${d.online ? '' : 'off'}"><i></i>${esc(d.name)}<small>${d.online ? 'на связи' : 'спит'}</small></a>`).join('')}
       <p>${esc(syncLine)}</p>${sy?.repo && canEdit() ? '<button type="button" class="ln-btn s" data-syncnow style="margin: 0 6px 6px" title="Забрать правки с других компьютеров и отправить свои — не дожидаясь минуты">↻ Обновить студию</button>' : ''}</div></template>`;
@@ -2257,7 +2267,7 @@ async function vToday() {
   for (const x of mine) {
     const n = inDays(x);
     const missing = (x.need || []).filter((y) => !y.done);
-    if (x.stage === 'build' && x.ref?.kind === 'reel' && review.has(x.ref.id)) waits.push([2, x, `${ver[x.ref.id] || 'версия'} собрана — посмотреть`, 'сборка']);
+    if (x.stage === 'build' && x.ref?.kind === 'reel' && review.has(x.ref.id)) waits.push([2, x, 'собрал монтаж — посмотри', 'сборка']);
     else if (x.stage === 'material' && (missing.length || n !== null && n <= 7)) waits.push([1, x, missing.length ? `не хватает: ${missing.slice(0, 2).map((y) => y.text).join(', ')}${missing.length > 2 ? ` и ещё ${missing.length - 2}` : ''}` : 'материал — пришли, что есть', 'материал']);
     else if (x.stage === 'idea' && n !== null && n >= 0 && n <= 7) waits.push([n <= 3 ? 1 : 3, x, `идея на ${dayName(x)} — пора решить, что снять`, 'идея']);
     else if (x.stage === 'ready' && n !== null && n <= 2) waits.push([n < 0 ? 0 : 3, x, n < 0 ? 'готово, дата прошла — выложить' : `готово, выйдет ${dayName(x)}`, 'готово']);
