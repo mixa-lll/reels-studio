@@ -1376,6 +1376,29 @@
   .msg.bot.rt .trows small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; margin-bottom: 2px; }
   .msg.bot.rt.folded .rich { max-height: 190px; overflow: hidden; -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
   .msg.bot .more { margin-top: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,.3); }
+  /* right-click menu: sections, a row of pills, keys; drop targets while dragging a card or files */
+  .ctxm { min-width: 220px; max-width: 300px; padding: 6px; border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.45); gap: 1px; }
+  .ctxm button { display: flex; align-items: center; gap: 10px; }
+  .ctxm button.danger { color: #FF8A80; }
+  .ctxm kbd { margin-left: auto; font: inherit; font-size: 11px; color: var(--muted); }
+  .ctxm hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+  .ctxm .mh { padding: 8px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .ctxm .mrow { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 8px 6px; }
+  .ctxm .mrow button.pill { padding: 5px 9px; border-radius: 999px; font-size: 12px; background: #1E1E22; }
+  .ctxm .mrow button.pill:hover, .ctxm .mrow button.pill:focus-visible { background: var(--line2); }
+  .ctxm .mrow button.pill.on { background: var(--ink); color: var(--bg); font-weight: 700; }
+  section.lcol.drop-on { background: rgba(157,187,255,.07); box-shadow: inset 0 0 0 1px rgba(157,187,255,.55); border-radius: 14px; }
+  .wk .d.drop-on { background: rgba(157,187,255,.1); box-shadow: inset 0 0 0 1px rgba(157,187,255,.6); border-radius: 10px; }
+  #cdock { position: relative; }
+  #cdock.drop-on, #cdock.files-on { box-shadow: inset 0 0 0 2px rgba(157,187,255,.7); }
+  body.dragging-item #cdock::after, #cdock.files-on::after { content: 'Отпусти — обсудим в чате'; position: absolute; left: 16px; right: 16px; top: 64px; padding: 10px 12px; border-radius: 12px; background: #1E2A44; color: #CFE0FF; font-size: 13px; font-weight: 600; text-align: center; pointer-events: none; z-index: 5; }
+  #cdock.files-on::after { content: 'Отпусти — прикреплю к сообщению'; }
+  .keysd { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 16px; padding: 18px 20px; width: min(460px, 92vw); }
+  .keysd::backdrop { background: rgba(0,0,0,.55); }
+  .keysd .kh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 15px; }
+  .keysd .kh button { width: 32px; height: 32px; border: 0; background: none; color: var(--muted); font-size: 22px; cursor: pointer; border-radius: 8px; }
+  .keysd .kr { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.4; }
+  .keysd kbd { font: inherit; font-weight: 700; color: var(--ink2); }
 </style>
 <script src="/preview.js"></script>
 </head>
@@ -2107,6 +2130,7 @@ function chatBox(key, {onDone, onRebind} = {}) {
       chips.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { picked.splice(+b.dataset.rm, 1); showPicked(); }));
     };
     const add = (list) => { picked.push(...list); showPicked(); ta.focus(); };
+    el.attach = add;
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; });
     // On this computer the clip opens macOS's own window: the file is taken from the disk, not uploaded.
@@ -2336,15 +2360,15 @@ async function vToday() {
   // Canvas «Сегодня: что ждёт тебя»: what waits as cards with one action, the week as chips, the last one out.
   const reelOf = (x) => x.ref?.kind === 'reel' ? OV.reels.find((r) => r.id === x.ref.id) : null;
   const act = (tag) => ({сборка: 'Смотреть', материал: 'Открыть', идея: 'Открыть', готово: 'Выложить'}[tag] || 'Открыть');
-  const card = ([, x, note, tag]) => { const r = reelOf(x); return `<a class="wcard" href="${itemHref(x)}"><span class="th">${r?.thumb || x.thumb ? `<img src="${esc(r?.thumb || x.thumb)}" alt="" onerror="this.remove()">` : ''}</span>
+  const card = ([, x, note, tag]) => { const r = reelOf(x); return `<a class="wcard" href="${itemHref(x)}" data-item="${x.id}"><span class="th">${r?.thumb || x.thumb ? `<img src="${esc(r?.thumb || x.thumb)}" alt="" onerror="this.remove()">` : ''}</span>
     <span class="tx"><b style="--dot: ${esc(itemRubric(x)?.color || 'var(--green)')}">${esc(x.title)}</b><span class="why">${esc(note[0].toUpperCase() + note.slice(1))}</span></span><span class="sbtn">${act(tag)}</span></a>`; };
   const waitIds = new Set(waits.map((w) => w[1].id));
-  const chip = (x) => `<a class="ch ${x.stage === 'idea' ? 'idea' : ''}" href="${itemHref(x)}" title="${esc(x.title)}"><span class="sq" style="background: ${esc(itemRubric(x)?.color || '#9DBBFF')}">${svg(FMT_ICON[x.format], 12)}</span><span class="nm">${esc(x.title)}</span>${x.stage === 'published' ? '<span class="ok">✓</span>' : waitIds.has(x.id) ? '<i class="dt"></i>' : ''}</a>`;
+  const chip = (x) => `<a class="ch ${x.stage === 'idea' ? 'idea' : ''}" href="${itemHref(x)}" data-item="${x.id}" title="${esc(x.title)}"><span class="sq" style="background: ${esc(itemRubric(x)?.color || '#9DBBFF')}">${svg(FMT_ICON[x.format], 12)}</span><span class="nm">${esc(x.title)}</span>${x.stage === 'published' ? '<span class="ok">✓</span>' : waitIds.has(x.id) ? '<i class="dt"></i>' : ''}</a>`;
   const day = (d) => { const list = onWeek.filter((x) => dayOf(x) === ymd(d)), isT = ymd(d) === ymd(today);
-    return `<div class="d"><span class="dh">${DAYS[(d.getDay() + 6) % 7].toLowerCase()} <b class="${isT ? 't' : ''}">${d.getDate()}</b></span>${list.map(chip).join('')}${!list.length && d >= today && canEdit() ? `<button type="button" class="add" data-day="${ymd(d)}" title="Предложить идею на этот день" aria-label="Предложить идею на этот день">+</button>` : ''}</div>`; };
+    return `<div class="d" data-ymd="${ymd(d)}"><span class="dh">${DAYS[(d.getDay() + 6) % 7].toLowerCase()} <b class="${isT ? 't' : ''}">${d.getDate()}</b></span>${list.map(chip).join('')}${!list.length && d >= today && canEdit() ? `<button type="button" class="add" data-day="${ymd(d)}" title="Предложить идею на этот день" aria-label="Предложить идею на этот день">+</button>` : ''}</div>`; };
   const out = mine.filter((x) => x.stage === 'published').sort((p, q) => String(q.at || '').localeCompare(String(p.at || '')))[0];
   const outReel = out && reelOf(out);
-  const lastCard = out ? `<a class="wcard" href="${itemHref(out)}"><span class="th">${outReel?.thumb ? `<img src="${esc(outReel.thumb)}" alt="" onerror="this.remove()">` : ''}</span><span class="tx"><b class="nodot">${esc(out.title)}</b><span class="why plain">вышел ${esc(whenText(out.at))}</span></span>${outReel?.file ? `<span class="sbtn" data-dl="${esc(outReel.file.url)}&dl=1">Скачать</span>` : ''}</a>`
+  const lastCard = out ? `<a class="wcard" href="${itemHref(out)}" data-item="${out.id}"><span class="th">${outReel?.thumb ? `<img src="${esc(outReel.thumb)}" alt="" onerror="this.remove()">` : ''}</span><span class="tx"><b class="nodot">${esc(out.title)}</b><span class="why plain">вышел ${esc(whenText(out.at))}</span></span>${outReel?.file ? `<span class="sbtn" data-dl="${esc(outReel.file.url)}&dl=1">Скачать</span>` : ''}</a>`
     : last ? `<a class="wcard" href="#/reel/${last.id}"><span class="th">${last.thumb ? `<img src="${esc(last.thumb)}" alt="" onerror="this.remove()">` : ''}</span><span class="tx"><b class="nodot">${esc(last.title)}</b><span class="why plain">собран ${ago(last.updated)}</span></span>${last.file ? `<span class="sbtn" data-dl="${esc(last.file.url)}&dl=1">Скачать</span>` : ''}</a>` : '';
   view.innerHTML = `<div class="pg"><div class="pg-in">
     <h1>${hello}</h1>
@@ -2421,48 +2445,194 @@ async function delItem(x) {
 async function moveItem(x, how) {
   let at = null;
   if (how !== 'off') {
-    const base = how === 'today' ? new Date() : new Date((x.at || localIso(Date.now())).slice(0, 10) + 'T12:00');
-    if (how !== 'today') base.setDate(base.getDate() + how);
+    const fromNow = how === 'today' || how === 'tomorrow';
+    const base = fromNow ? new Date() : new Date((x.at || localIso(Date.now())).slice(0, 10) + 'T12:00');
+    base.setDate(base.getDate() + (how === 'tomorrow' ? 1 : fromNow ? 0 : how));
     const time = x.at?.slice(11, 16) || '19:00';
     at = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}T${time}`;
   }
   await post('/api/items/set', {id: x.id, at});
   await loadItems(true); route();
 }
-// Right click on a release anywhere (Выпуски, Plan): open it or delete it. Deleting asks first;
-// a reel or post folder goes to the project's bin for 30 days.
-document.addEventListener('contextmenu', (e) => {
-  const el = e.target.closest?.('#view [data-peek], #view [data-ig]');
-  if (!el || !canEdit()) return;
-  const x = el.dataset.peek ? ITEMS?.items.find((y) => y.id === el.dataset.peek) : null;
-  if (!x && !el.dataset.ig) return;
-  e.preventDefault();
+// ---------- right click, drag and keys ----------
+// One menu for every object: a release (card, chip, row anywhere), an idea of a batch, a chat message.
+// Entries: {label, run, danger, keys} · {sep: true} · {head: 'Этап'} · {row: [{label, run, on}]}; falsy ones are skipped.
+function ctxMenu(e, entries) {
   document.querySelector('.ctxm')?.remove();
   const m = document.createElement('div');
   m.className = 'ctxm'; m.setAttribute('role', 'menu');
-  const inPlan = x && el.classList.contains('ln-chip') && /^#\/plan/.test(location.hash) && !x.proposed;
-  const plan = inPlan ? `${x.at ? '<button type="button" role="menuitem" data-a="back">← на день раньше</button><button type="button" role="menuitem" data-a="fwd">на день позже →</button>' : ''}<button type="button" role="menuitem" data-a="today">Поставить на сегодня</button>${x.at ? '<button type="button" role="menuitem" data-a="off">Убрать с даты</button>' : ''}` : '';
-  m.innerHTML = `<button type="button" role="menuitem" data-a="open">Открыть</button>${plan}${x ? '<button type="button" role="menuitem" class="danger" data-a="del">Удалить…</button>' : '<button type="button" role="menuitem" class="danger" data-a="hide">Убрать — не из студии</button>'}`;
+  const runs = [];
+  const btn = (x, cls = '') => { runs.push(x.run); return `<button type="button" role="menuitem" class="${cls}${x.danger ? ' danger' : ''}${x.on ? ' on' : ''}" data-i="${runs.length - 1}">${esc(x.label)}${x.keys ? `<kbd>${esc(x.keys)}</kbd>` : ''}</button>`; };
+  const list = entries.filter(Boolean).filter((x, i, a) => !x.sep || (i && i < a.length - 1 && !a[i - 1].sep));
+  m.innerHTML = list.map((x) => x.sep ? '<hr>' : x.head ? `<div class="mh">${esc(x.head)}</div>` : x.row ? `<div class="mrow">${x.row.filter(Boolean).map((y) => btn(y, 'pill')).join('')}</div>` : btn(x)).join('');
   document.body.append(m);
-  m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px';
-  m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px';
-  m.querySelector('button').focus();
-  const close = () => { m.remove(); removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc_, true); };
+  m.style.left = Math.max(8, Math.min(e.clientX, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
+  const items = [...m.querySelectorAll('button')];
+  items[0]?.focus();
+  const close = () => { m.remove(); removeEventListener('pointerdown', away, true); removeEventListener('keydown', key, true); removeEventListener('scroll', close, true); };
   const away = (ev) => { if (!m.contains(ev.target)) close(); };
-  const esc_ = (ev) => { if (ev.key === 'Escape') close(); };
-  addEventListener('pointerdown', away, true); addEventListener('keydown', esc_, true);
-  m.onclick = async (ev) => {
-    const a = ev.target.dataset?.a;
-    if (!a) return;
-    close();
-    if (a === 'open') { if (el.target === '_blank') open(el.href, '_blank', 'noopener'); else location.hash = el.getAttribute('href'); return; }
-    if (a === 'hide') { const [account, code] = el.dataset.ig.split('|'); await post('/api/instagram/link', {account, code, hide: true}); await loadIg(); toast('Убрано'); route(); return; }
-    if (a === 'back') return moveItem(x, -1);
-    if (a === 'fwd') return moveItem(x, 1);
-    if (a === 'today') return moveItem(x, 'today');
-    if (a === 'off') return moveItem(x, 'off');
-    delItem(x);
+  const key = (ev) => {
+    if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const i = items.indexOf(document.activeElement); items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus(); }
   };
+  addEventListener('pointerdown', away, true); addEventListener('keydown', key, true); addEventListener('scroll', close, true);
+  m.onclick = (ev) => { const b = ev.target.closest('[data-i]'); if (!b) return; close(); runs[+b.dataset.i]?.(); };
+}
+const copyText = (t, done = 'Скопировано') => navigator.clipboard.writeText(t).then(() => toast(done), () => toast('Не скопировалось'));
+const dockBox = () => { if (document.body.classList.contains('dock-off')) foldDock(false); return $('#chatHost')?.firstElementChild; };
+// «Обсудить в чате»: the release hangs over the field of the chat on the left, the next message is about it.
+function talkAbout(x) {
+  const box = dockBox();
+  if (!box?.pin) return;
+  box.pin({label: x.title, note: `(речь о выпуске «${x.title}»${x.ref ? `, ${x.ref.kind === 'reel' ? 'рилс' : 'пост'} ${x.ref.id}` : ''})`});
+  $('textarea', box)?.focus();
+}
+async function setStage(x, stage) {
+  if (x.stage === stage) return;
+  await post('/api/items/set', {id: x.id, stage});
+  toast(`«${x.title}» → ${LIFE.find(([k]) => k === stage)?.[1] || stage}`);
+  await loadItems(true); route();
+}
+async function setDay(x, ymd_) {
+  await post('/api/items/set', {id: x.id, at: `${ymd_}T${x.at?.slice(11, 16) || '19:00'}`});
+  toast(`«${x.title}» — на ${new Date(ymd_ + 'T12:00').toLocaleDateString('ru-RU', {weekday: 'short', day: 'numeric', month: 'short'})}`);
+  await loadItems(true); route();
+}
+function releaseEntries(x, el) {
+  const href = el?.getAttribute?.('href')?.startsWith('#') ? el.getAttribute('href') : itemHref(x);
+  const reel = x.ref?.kind === 'reel' ? x.ref.id : null, ed = canEdit();
+  const reload = async () => { await loadItems(true); route(); };
+  return [
+    {label: 'Открыть', run: () => (location.hash = href)},
+    {label: 'Открыть в новой вкладке', run: () => open(location.pathname + location.search + href, '_blank', 'noopener')},
+    ed && {label: 'Обсудить в чате', run: () => talkAbout(x)},
+    ed && x.proposed && {sep: true},
+    ed && x.proposed && {label: 'Взять в работу', run: async () => { await post('/api/items/set', {id: x.id, take: true}); reload(); }},
+    ed && x.proposed && {label: 'Не то', run: async () => { await post('/api/ideas/drop', {id: x.id, reason: 'не то'}); reload(); }},
+    ed && !x.proposed && {head: 'Этап'},
+    ed && !x.proposed && {row: LIFE.map(([k, t]) => ({label: t, on: x.stage === k, run: () => setStage(x, k)}))},
+    ed && {head: 'Дата'},
+    ed && {row: [{label: 'Сегодня', run: () => moveItem(x, 'today')}, {label: 'Завтра', run: () => moveItem(x, 'tomorrow')},
+      x.at && {label: '← день', run: () => moveItem(x, -1)}, x.at && {label: 'день →', run: () => moveItem(x, 1)}, x.at && {label: 'Без даты', run: () => moveItem(x, 'off')}]},
+    {sep: true},
+    ed && reel && {label: 'Сделать по образцу…', run: () => copyReelDialog(reel)},
+    {label: 'Копировать ссылку', run: () => copyText(location.origin + location.pathname + href, 'Ссылка скопирована')},
+    ed && {sep: true},
+    ed && {label: 'Удалить…', danger: true, run: () => delItem(x)},
+  ];
+}
+function messageEntries(msg) {
+  const box = msg.closest('#chatHost > *'), me = msg.classList.contains('me');
+  const text = (msg.querySelector(':scope > .rich') || msg.querySelector(':scope > div') || msg).innerText.trim();
+  const sel = String(getSelection() || '').trim();
+  const part = sel && msg.contains(getSelection().anchorNode) ? sel : '';
+  const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  return [
+    part && {label: 'Копировать выделенное', run: () => copyText(part)},
+    {label: 'Копировать', run: () => copyText(text)},
+    canEdit() && box?.pin && !me && {label: part ? 'Ответить на выделенное' : 'Ответить на это', run: () => {
+      box.pin({label: '«' + cut((part || text).replace(/\s+/g, ' '), 42) + '»', note: `(ответ на сообщение Claude: «${(part || text).slice(0, 800)}»)`});
+      $('textarea', box)?.focus();
+    }},
+    canEdit() && box?.say && me && text && {label: 'Отправить ещё раз', run: () => box.say(text)},
+  ];
+}
+document.addEventListener('contextmenu', (e) => {
+  const t = e.target;
+  if (!t.closest || t.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], video, audio, .ctxm')) return;
+  const msg = t.closest('#chatHost .msg.bot, #chatHost .msg.me');
+  if (msg) { e.preventDefault(); return ctxMenu(e, messageEntries(msg)); }
+  const el = t.closest('[data-peek], [data-item], [data-card], [data-ig]');
+  if (!el) return;
+  if (el.dataset.ig && !el.dataset.peek) {
+    if (!canEdit()) return;
+    e.preventDefault();
+    return ctxMenu(e, [{label: 'Открыть в Instagram', run: () => open(el.href, '_blank', 'noopener')}, {sep: true},
+      {label: 'Убрать — не из студии', danger: true, run: async () => { const [account, code] = el.dataset.ig.split('|'); await post('/api/instagram/link', {account, code, hide: true}); await loadIg(); toast('Убрано'); route(); }}]);
+  }
+  const x = ITEMS?.items.find((y) => y.id === (el.dataset.peek || el.dataset.item || el.dataset.card));
+  if (!x) return;
+  e.preventDefault();
+  ctxMenu(e, releaseEntries(x, el));
+});
+
+// Dragging a release (card, chip, row): onto the chat on the left — talk about it; onto a column of
+// «Выпуски» — its stage; onto a day of the week on «Сегодня» — its date. The Plan keeps its own drag.
+let dragItem = null;
+const dropOf = (t) => t?.closest?.('#cdock, section.lcol[data-stage], .wk .d[data-ymd]');
+const dropOff = () => document.querySelectorAll('.drop-on').forEach((y) => y.classList.remove('drop-on'));
+document.addEventListener('dragstart', (e) => {
+  const el = e.target.closest?.('[data-peek], [data-item], [data-card]');
+  if (!el || el.closest('.ln-chip, [data-plan-drag]')) return;
+  dragItem = ITEMS?.items.find((y) => y.id === (el.dataset.peek || el.dataset.item || el.dataset.card)) || null;
+  if (!dragItem) return;
+  e.dataTransfer.effectAllowed = 'copyMove';
+  e.dataTransfer.setData('text/plain', dragItem.title);
+  document.body.classList.add('dragging-item');
+});
+document.addEventListener('dragend', () => { dragItem = null; document.body.classList.remove('dragging-item'); dropOff(); });
+document.addEventListener('dragover', (e) => {
+  if (!dragItem) return;
+  const t = dropOf(e.target);
+  const ok = t && (t.id === 'cdock' || (canEdit() && (t.dataset.ymd || (!dragItem.proposed && t.dataset.stage !== dragItem.stage))));
+  document.querySelectorAll('.drop-on').forEach((y) => y !== t && y.classList.remove('drop-on'));
+  if (!ok) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = t.id === 'cdock' ? 'copy' : 'move';
+  t.classList.add('drop-on');
+});
+document.addEventListener('drop', (e) => {
+  if (!dragItem) return;
+  const t = dropOf(e.target), x = dragItem;
+  dragItem = null; document.body.classList.remove('dragging-item'); dropOff();
+  if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  if (t.id === 'cdock') return talkAbout(x);
+  if (!canEdit()) return;
+  if (t.dataset.stage) return setStage(x, t.dataset.stage);
+  if (t.dataset.ymd) return setDay(x, t.dataset.ymd);
+}, true);
+// Files dropped anywhere no drop zone takes them go to the chat on the left, as with the clip.
+const hasFilesIn = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+document.addEventListener('dragover', (e) => {
+  if (dragItem || !hasFilesIn(e) || e.defaultPrevented) return;
+  e.preventDefault(); $('#cdock')?.classList.add('files-on');
+});
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('#cdock')?.classList.remove('files-on'); });
+document.addEventListener('drop', (e) => {
+  $('#cdock')?.classList.remove('files-on');
+  if (dragItem || !hasFilesIn(e) || e.defaultPrevented) return;
+  e.preventDefault();
+  const box = dockBox();
+  if (box?.attach && canEdit()) box.attach([...e.dataTransfer.files]);
+});
+
+// Keys when nothing is being typed: / — the chat field; N — a new reel; 1–5 — the sections; ? — this list.
+const KEYS_HELP = [['⌘K', 'Поиск'], ['⌘\\', 'Спрятать или показать чат'], ['/', 'В поле чата'], ['N', 'Новый рилс'], ['1 – 5', 'Сегодня · Выпуски · Идеи · План · Память'],
+  ['Esc', 'Закрыть меню и панель'], ['Правая кнопка', 'Меню рилса, идеи или сообщения'], ['Перетащить карточку', 'в чат — обсудить, в колонку «Выпусков» — этап, на день недели — дата'],
+  ['Перетащить файл', 'в любое место — прикрепится к чату'], ['?', 'Эта подсказка']];
+function keysHelp() {
+  if ($('#keysHelp')) return;
+  const d = document.createElement('dialog');
+  d.id = 'keysHelp'; d.className = 'keysd';
+  d.innerHTML = `<div class="kh"><b>Клавиши и мышь</b><button type="button" class="dk-ib" aria-label="Закрыть">×</button></div>${KEYS_HELP.map(([k, t]) => `<div class="kr"><kbd>${esc(k)}</kbd><span>${esc(t)}</span></div>`).join('')}`;
+  document.body.append(d);
+  d.querySelector('button').onclick = () => d.close();
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  d.showModal();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.isComposing) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""], dialog') || document.querySelector('.ctxm')) return;
+  // The reel and post pages have their own keys (players, cuts): there only / and ? work.
+  const editing = /^#\/(reel|post)\//.test(location.hash);
+  if (e.code === 'Slash' && e.shiftKey || e.key === '?') { e.preventDefault(); return keysHelp(); }
+  if (e.key === '/' || e.code === 'Slash') { const box = dockBox(), ta = box && $('textarea', box); if (ta) { e.preventDefault(); ta.focus(); } return; }
+  if (editing) return;
+  const go = {Digit1: '#/', Digit2: '#/all', Digit3: '#/ideas', Digit4: '#/plan', Digit5: '#/memory'}[e.code];
+  if (go && !e.shiftKey) { e.preventDefault(); location.hash = go; return; }
+  if (e.code === 'KeyN' && !e.shiftKey && canEdit()) { e.preventDefault(); location.hash = '#/new'; }
 });
 // Выпуски (LeanAll): five columns by stage; format and rubric are filters, Claude's pitches a separate list.
 async function vAll(fmt = 'all') {
@@ -2496,7 +2666,7 @@ async function vAll(fmt = 'all') {
     // «Вышло» goes by the date it came out, newest first; the rest by the last change.
     const order = (a, b) => a.stage === 'published' ? String(b.at || '').localeCompare(String(a.at || '')) : itemTouched(b) - itemTouched(a);
     if (asList) return drawList(list);
-    $('#allBody').innerHTML = `<div class="lboard">${LIFE.map(([k, t]) => { const col = list.filter((x) => x.stage === k).sort(order); return `<section class="lcol" aria-label="${t}"><div class="lcolh">${sdot(k)}<span class="muted" style="margin-left: auto">${col.length}</span></div>${col.map(itemCard).join('') || '<p class="small muted" style="padding: 4px">Пусто.</p>'}</section>`; }).join('')}</div>`;
+    $('#allBody').innerHTML = `<div class="lboard">${LIFE.map(([k, t]) => { const col = list.filter((x) => x.stage === k).sort(order); return `<section class="lcol" data-stage="${k}" aria-label="${t}"><div class="lcolh">${sdot(k)}<span class="muted" style="margin-left: auto">${col.length}</span></div>${col.map(itemCard).join('') || '<p class="small muted" style="padding: 4px">Пусто.</p>'}</section>`; }).join('')}</div>`;
   };
   // Список: one row per release with its accounts, when it goes out on each, when it was made.
   const firstOut = (x) => (x.out?.length ? x.out.map((o) => o.at).sort()[0] : x.at) || '';
