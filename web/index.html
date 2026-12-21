@@ -104,6 +104,18 @@
   @keyframes s { to { transform: rotate(360deg); } }
   .keys { max-width: 760px; margin: 0 auto; padding: 0 24px 6px; width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
   .keys:empty { display: none; }
+  /* Branches of one chat (RU · EN of a pair): the switch, the shared part before the split, offers from the other branch. */
+  .branchbar { display: flex; align-items: center; gap: 8px; padding: 10px 16px 0; font-size: 12px; color: var(--muted); }
+  .branchbar[hidden] { display: none; }
+  .branchbar .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--soft); }
+  .branchbar .seg button { min-height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+  .branchbar .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .sharedrow { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 4px 0; color: var(--muted); font-size: 12px; cursor: pointer; }
+  .sharedrow::before, .sharedrow::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .sharedin { display: flex; flex-direction: column; gap: 10px; opacity: .6; }
+  .sharedin .btns { display: none; }
+  .msg.offer { align-self: flex-start; background: transparent; border: 1px dashed var(--line); display: flex; flex-direction: column; gap: 8px; white-space: normal; }
+  .msg.offer .src { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
   form.send { border-top: 1px solid var(--line); padding: 10px 24px calc(10px + env(safe-area-inset-bottom)); }
   form.send .in { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
   form.send .files { max-width: 760px; margin: 0 auto 8px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1552,7 +1564,7 @@ document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.
 function chatBox(key, {onDone, onRebind} = {}) {
   const el = document.createElement('div');
   el.style.cssText = 'display: flex; flex-direction: column; flex: 1; min-height: 0';
-  el.innerHTML = `<div class="log"><div class="in"></div></div>
+  el.innerHTML = `<div class="branchbar" hidden></div><div class="log"><div class="in"></div></div>
     <div class="status"><i class="spin"></i><span style="display: flex; flex-direction: column; min-width: 0"><span class="stext">Думаю…</span><span class="shint small"></span></span><button class="btn" type="button" style="margin-left: auto; min-height: 32px">Стоп</button></div>
     <div class="keys"></div>
     ${canEdit() ? `<form class="send"><div class="pinrow" hidden></div><div class="files" aria-live="polite"></div><div class="in">
@@ -1603,8 +1615,29 @@ function chatBox(key, {onDone, onRebind} = {}) {
       keysEl.append(b);
     }
   };
-  const render = (m) => {
+  const BRANCH_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"></path></svg>';
+  let doneOffers = new Set();
+  // A change made in the other branch of the pair, offered here: «Повторить» sends it as a message.
+  const offerEl = (m) => {
+    const d = document.createElement('div'); d.className = 'msg offer';
+    d.innerHTML = `<span class="src">${BRANCH_ICON}из ветки ${esc(m.src || '')}</span><span>${esc(m.text)}</span>`;
+    if (!doneOffers.has(m.id) && canEdit()) {
+      const row = document.createElement('div'); row.className = 'btns';
+      const answer = async (yes) => {
+        row.remove();
+        await post('/api/chat/offer', {key, id: m.id, answer: yes ? 'yes' : 'no'}).catch(() => null);
+        doneOffers.add(m.id);
+        if (yes) say(`(from branch ${m.src} of this pair: repeat here what was done there — ${m.text})`, `Повторить из ветки ${m.src}: ${m.text}`);
+      };
+      for (const [t, yes] of [['Повторить', true], ['Не надо', false]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.disabled = busy; b.onclick = () => answer(yes); row.append(b); }
+      d.append(row);
+    }
+    return d;
+  };
+  const render = (m, into = log) => {
+    if (m.kind === 'offer-done') return;
     $('.hint', log)?.remove();
+    if (m.kind === 'offer') { const d = offerEl(m); into.append(d); if (into === log) d.scrollIntoView({block: 'end'}); return; }
     const d = document.createElement('div');
     if (m.from === 'me') {
       d.className = 'msg me';
@@ -1629,9 +1662,30 @@ function chatBox(key, {onDone, onRebind} = {}) {
       if (m.buttons?.length && canEdit()) d.append(buttons(m.buttons, m.caption || m.text));
       if (m.menu && canEdit()) d.append(menuEl(m.menu));
     }
-    log.append(d);
+    into.append(d);
+    if (into !== log) return;
     d.scrollIntoView({block: 'end'});
     if (m.from === 'bot' && canEdit()) showKeys(m.keys || []);
+  };
+  // The pair's switch (RU · EN) and, in a branch, the talk before the split folded into one line.
+  const drawBranches = (h) => {
+    const bar = $('.branchbar', el);
+    bar.hidden = !h.branches;
+    if (h.branches) {
+      bar.innerHTML = `${BRANCH_ICON}<span>Ветки</span><span class="seg" role="group" aria-label="Ветки чата">${h.branches.map((b) => `<button type="button" aria-pressed="${b.key === key}" data-branch="${esc(b.key)}">${esc(b.label)}</button>`).join('')}</span>`;
+      bar.querySelectorAll('[data-branch]').forEach((b) => (b.onclick = () => { if (b.dataset.branch !== key) location.hash = location.hash.replace('/reel/' + key, '/reel/' + b.dataset.branch); }));
+    }
+    const n = h.shared?.messages.length || 0;
+    if (!n) return;
+    const row = document.createElement('button'); row.type = 'button'; row.className = 'sharedrow'; row.setAttribute('aria-expanded', 'false');
+    const word = n % 10 === 1 && n % 100 !== 11 ? 'сообщение' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'сообщения' : 'сообщений';
+    row.textContent = `Общее с ${h.shared.label} · ${n} ${word}`;
+    const box = document.createElement('div'); box.className = 'sharedin'; box.hidden = true;
+    row.onclick = () => {
+      if (!box.childElementCount) h.shared.messages.forEach((m) => render(m, box));
+      box.hidden = !box.hidden; row.setAttribute('aria-expanded', String(!box.hidden));
+    };
+    log.append(box, row);
   };
   async function say(text, shown) {
     if (!text.trim()) return;
@@ -1688,8 +1742,10 @@ function chatBox(key, {onDone, onRebind} = {}) {
   async function load() {
     const h = await api('/api/chat?key=' + encodeURIComponent(key));
     log.innerHTML = '';
-    if (!h.messages.length) log.innerHTML = `<p class="hint">${key === '_ds' ? 'Опиши, какой должна быть дизайн-система, или попроси собрать её из того, что уже есть в рилсах.' : key === '_project' ? 'Общий чат проекта: идеи, бриф, правила, настройки. Сами рилсы делаются в своих чатах.' : key.startsWith('post-') ? 'Напиши, что сделать с этим постом.' : 'Напиши, что сделать с этим рилсом.'}</p>`;
-    h.messages.forEach(render);
+    doneOffers = new Set(h.messages.filter((m) => m.kind === 'offer-done').map((m) => m.id));
+    drawBranches(h);
+    if (!h.messages.length && !h.shared?.messages.length) log.innerHTML = `<p class="hint">${key === '_ds' ? 'Опиши, какой должна быть дизайн-система, или попроси собрать её из того, что уже есть в рилсах.' : key === '_project' ? 'Общий чат проекта: идеи, бриф, правила, настройки. Сами рилсы делаются в своих чатах.' : key.startsWith('post-') ? 'Напиши, что сделать с этим постом.' : 'Напиши, что сделать с этим рилсом.'}</p>`;
+    h.messages.forEach((m) => render(m));
     if (h.busy) {
       setBusy(true, h.status || 'Работаю… обновлю, когда закончу');
       setTimeout(() => location.hash.includes(key) && load().then(() => sidebar()), 4000);
