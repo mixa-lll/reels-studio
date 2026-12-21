@@ -712,6 +712,21 @@
   .rmeta-pop label { display: flex; flex-direction: column; gap: 4px; } .rmeta-pop .rchip { width: 200px; }
   .rhead { flex-wrap: nowrap; overflow: hidden; gap: 8px; } .rhead > * { flex-shrink: 0; } .rhead .rtitle { flex-shrink: 1; min-width: 60px; }
   .rhead .rfmt { align-items: center; gap: 5px; }
+  .rsteps { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; min-width: 0; }
+  .rsteps > i { color: var(--line2); font-style: normal; font-size: 12px; }
+  .rsteps a { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 5px; border-radius: 999px; font-size: 13px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+  .rsteps a:hover { background: var(--soft); color: var(--ink); }
+  .rsteps .n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; border: 1px solid var(--line2); }
+  .rsteps a.done { color: var(--ink2); } .rsteps a.done .n { border-color: transparent; background: rgba(91,214,155,.16); color: var(--green); }
+  .rsteps a.now { color: var(--ink); font-weight: 600; } .rsteps a.now .n { border-color: var(--amber); color: var(--amber); }
+  .rsteps a.view { background: var(--sel); color: var(--ink); font-weight: 600; }
+  .rnext { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-left: 4px; }
+  .rnext small { font-size: 11px; color: var(--muted); max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rhead.flow { border-bottom: 0; min-height: 48px; }
+  .rflow { flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 20px 10px 18px; border-bottom: 1px solid var(--line); }
+  .rflow .rsteps { margin: 0; } .rflow .sx-steps a { padding: 4px 10px; }
+  @media (max-width: 1000px) { .rsteps a:not(.view) .t { display: none; } .rsteps a:not(.view) { padding: 0 5px; } }
+  @media (max-width: 760px) { .rflow { flex-wrap: wrap; } .rflow .rsteps { width: 100%; overflow-x: auto; } .rnext small { display: none; } }
   .rhead .rlbl2 { display: none; } @media (min-width: 1700px) { .rhead .rlbl2 { display: inline-flex; } }
   @media (max-width: 1600px) { .rhead .rside { display: none; } }
   @media (max-width: 1500px) { .spills .sp { padding: 0 7px; } .rmeta summary { max-width: 150px; overflow: hidden; text-overflow: ellipsis; } }
@@ -2106,7 +2121,7 @@ async function vToday() {
         <div class="muted" style="font-size: 15px">${onWeek.length ? `На неделе ${onWeek.length} ${onWeek.length === 1 ? 'выпуск' : onWeek.length < 5 ? 'выпуска' : 'выпусков'}${ideaN ? `, ${ideaN} пока ${ideaN === 1 ? 'идея' : 'идеи'}` : ''}` : 'На этой неделе в плане пусто'}${matN ? ` · ждут материала: ${matN}` : ''}</div></div>
       ${last ? `<div><div class="lh">Последний ролик<a href="#/all">все выпуски</a></div><div style="display: flex; gap: 16px; align-items: center; padding-top: 12px">
         <a href="#/reel/${last.id}" style="flex: none; width: 76px; height: 135px; border-radius: 10px; overflow: hidden; background: var(--soft)" aria-label="Открыть выпуск">${last.thumb ? `<img src="${last.thumb}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block">` : ''}</a>
-        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px"><div><a href="#/reel/${last.id}" style="font-size: 17px; font-weight: 600; color: var(--ink); text-decoration: none">${esc(last.title)}</a><div class="small muted">${esc(last.version)} · ${ago(last.updated)}${last.file ? ` · ${Math.max(1, Math.round(last.file.size / 1048576))} МБ` : ''}</div></div>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px"><div><a href="#/reel/${last.id}" style="font-size: 17px; font-weight: 600; color: var(--ink); text-decoration: none">${esc(last.title)}</a><div class="small muted">${ago(last.updated)}${last.file ? ` · ${Math.max(1, Math.round(last.file.size / 1048576))} МБ` : ''}</div></div>
           <div class="row" style="gap: 8px"><a class="ln-btn p" href="#/reel/${last.id}">Открыть выпуск</a>${last.file ? `<a class="ln-btn" href="${last.file.url}&dl=1">Скачать</a>${canEdit() ? `<button type="button" class="ln-btn" id="lastLink">Ссылка на файл</button>` : ''}` : ''}</div></div></div></div>` : ''}
       ${canEdit() ? `<form class="box" id="todayForm" style="padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px">
         <textarea id="todayIn" rows="2" placeholder="Скажи идею, попроси предложить — или скинь фото и видео" style="border: 0; resize: none; font-size: 15px; outline: none; padding: 0"></textarea>
@@ -2400,11 +2415,39 @@ function stagePills(x, {viewing = x.stage, href}) {
     return `<a class="sp ${i < k ? 'done' : i === k ? 'now' : 'fut'} ${s === viewing ? 'view' : ''}" href="${href(s)}" ${s === viewing ? 'aria-current="step"' : ''} title="${esc(t + (i === k ? ' · сейчас' : '') + (note ? ' · ' + note : ''))}">${mark}${t}</a>`;
   }).join('')}</nav>`;
 }
+// The reel's five steps (canvas «Рилс: простой путь»): Тезисы → Текст → Материал → Правка → Обложка.
+// Each is one or more tabs; a step is done by what the reel already has, and «Дальше» says why.
+const FLOW = [['theses', 'Тезисы', ['idea']], ['text', 'Текст', ['script', 'look']], ['material', 'Материал', ['materials']], ['edit', 'Правка', ['edit', 'compare', 'cut']], ['cover', 'Обложка', ['publish']]];
+function flowState(d, x) {
+  const sc = d?.script, vs = d?.versions || [], r = d?.reel, has = (k) => vs.some((v) => v.files?.some((f) => f.kind === k));
+  const past = (st) => LIFE.findIndex(([o]) => o === x?.stage) > LIFE.findIndex(([o]) => o === st);
+  const done = {
+    theses: !!sc?.blocks?.length || !!r?.version || past('idea'),
+    text: !!sc?.text?.ok || !!r?.version,
+    material: !!r?.version || past('material'),
+    edit: has('master') || past('build'),
+    cover: has('cover'),
+  };
+  const why = {
+    theses: done.theses ? 'тезисы есть' : 'скажите тему в чате — Claude разложит на тезисы',
+    text: done.text ? 'текст утверждён' : sc?.blocks?.length ? 'утвердите текст — потом снимаем' : 'текста ещё нет',
+    material: done.material ? 'материал собран' : 'загрузите видео и фото по сценам',
+    edit: done.edit ? 'мастер готов' : r?.version ? 'скажите правки или соберите мастер' : 'Claude ещё не собрал ролик',
+    cover: done.cover ? 'обложка есть — можно выкладывать' : 'выберите кадр для обложки',
+  };
+  return {done, why, at: FLOW.find(([k]) => !done[k])?.[0] || 'cover'};
+}
+function reelSteps(id, tab, d, x) {
+  const st = flowState(d, x), vi = Math.max(0, FLOW.findIndex(([, , tabs]) => tabs.includes(tab))), [vk] = FLOW[vi], nx = FLOW[vi + 1];
+  const nav = `<nav class="rsteps" aria-label="Шаги рилса">${FLOW.map(([k, t, tabs], i) => `${i ? '<i aria-hidden="true">→</i>' : ''}<a href="#/reel/${esc(id)}/${tabs[0]}" class="${i === vi ? 'view' : ''} ${st.done[k] ? 'done' : k === st.at ? 'now' : ''}" ${i === vi ? 'aria-current="step"' : ''} title="${t} · ${esc(st.why[k])}"><span class="n">${st.done[k] ? '✓' : i + 1}</span><span class="t">${t}</span></a>`).join('')}</nav>`;
+  const next = `<div class="rnext">${nx ? `<a class="btn ${st.done[vk] ? 'primary' : ''}" href="#/reel/${esc(id)}/${nx[2][0]}">Дальше: ${nx[1]} →</a>` : ''}<small>${esc(st.why[vk])}</small></div>`;
+  return {nav, next, subs: vk === 'text' ? `<nav class="sx-steps" aria-label="Шаги текста">${[['script', 'Текст'], ['look', 'Вид']].map(([t, n]) => `<a href="#/reel/${esc(id)}/${t}" ${t === tab ? 'aria-current="step" class="on"' : ''}>${n}</a>`).join('')}</nav>` : ''};
+}
 // Where a stage of a release opens on its full page.
 const stageHref = (x) => x.ref?.kind === 'reel' ? (s) => `#/reel/${x.ref.id}/${REEL_STEPS[s][0]}` : x.ref?.kind === 'post' ? (s) => `#/post/${x.ref.id}/${POST_STEPS(x.format)[s][0]}` : null;
 // A release's header (LR0): a crumb, the title, rubric and date in one row; the five stages under
 // it; a strip when an earlier stage is open; the screens of a stage with several of them.
-async function relHead(kind, id, steps, tab, base, title) {
+async function relHead(kind, id, steps, tab, base, title, data = null) {
   await loadItems().catch(() => null);
   const x = ITEMS?.items.find((y) => y.ref?.kind === kind && y.ref.id === id);
   if (!x) return '';
@@ -2417,12 +2460,13 @@ async function relHead(kind, id, steps, tab, base, title) {
   // «Готово» and «Вышло» share a page, so that page offers both.
   const later = (steps.ready.includes(tab) ? ['ready', 'published'] : [viewing]).filter((st) => LIFE.findIndex(([o]) => o === st) > k);
   const ahead = ed && later.length ? `<div class="rback">${svg('eye', 15)}<span style="flex: 1">Выпуск сейчас на этапе «${LIFE[k][1]}».${later.includes('published') ? ' Уже готов или вышел — отметьте вручную.' : ''}</span>${later.map((st) => `<button type="button" class="ln-btn ${st === later.at(-1) ? 'p' : ''} s" data-setstage="${st}" data-item="${x.id}">${st === 'published' ? 'Отметить «Вышло»' : `Перевести на «${LIFE.find(([o]) => o === st)[1]}»`}</button>`).join('')}</div>` : '';
-  const subs = stepsNav(steps[viewing], tab, base);
-  return `<div class="rhead" data-item="${x.id}">
+  const flow = kind === 'reel' && data ? reelSteps(id, tab, data, x) : null;
+  const subs = flow ? flow.subs : stepsNav(steps[viewing], tab, base);
+  return `<div class="rhead ${flow ? 'flow' : ''}" data-item="${x.id}">
     <a href="#/all" class="rcrumb" title="Все выпуски">‹<span class="rlbl2"> Выпуски</span></a><span class="slash rlbl2">/</span>
     <span class="rsq" style="background: ${esc(r?.color || '#A3A3A3')}"></span><b class="rtitle" title="${esc(title)}">${esc(title)}</b>
     <span class="small muted rlbl2 rfmt">${svg(FMT_ICON[x.format], 14)}${FMT_NAME[x.format]}</span>
-    ${stagePills(x, {viewing, href: (s) => base + steps[s][0]})}
+    ${flow ? '' : stagePills(x, {viewing, href: (s) => base + steps[s][0]})}
     <span style="flex: 1"></span>
     ${ed ? `<details class="rmeta"><summary class="rchip" title="Рубрика и дата выхода">${r ? `<i class="rsq" style="background: ${esc(r.color || '#A3A3A3')}"></i>${esc(r.name)}` : 'без рубрики'} · ${esc(whenText(x.at))}</summary><div class="rmeta-pop">
       <label class="small muted">Рубрика<select class="rchip" data-f="rubric" aria-label="Рубрика"><option value="">без рубрики</option>${ITEMS.rubrics.map((y) => `<option value="${esc(y.id)}" ${r?.id === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></label>
@@ -2431,7 +2475,7 @@ async function relHead(kind, id, steps, tab, base, title) {
     <span id="dlTop" class="row" style="gap: 8px"></span>
     ${ed && kind === 'reel' ? `<button type="button" class="ln-btn s" data-copyreel="${esc(id)}" title="Новый рилс на основе этого: другой материал, язык или тема"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="rlbl">Сделать по образцу</span></button>` : ''}
     <button type="button" class="ln-btn g s rside" data-side="${x.id}" title="Открыть сбоку" aria-label="Открыть сбоку">${svg('panelR', 16)}</button></div>
-    ${back}${ahead}${subs}`;
+    ${flow ? `<div class="rflow">${flow.nav}${subs}<span style="flex: 1"></span>${flow.next}</div>${ahead}` : back + ahead + subs}`;
 }
 // «Сделать по образцу»: what changes, then the new reel opens where the work starts.
 function copyReelDialog(from) {
@@ -2661,7 +2705,7 @@ async function vReel(id, tab) {
   const r = data?.reel;
   // No tab in the address: the release opens where it is — the text while it is an idea, the files on «Материал».
   if (r && (!tab || tab === 'files')) { const it = ITEMS?.items.find((y) => y.ref?.kind === 'reel' && y.ref.id === id); tab = tab === 'files' || !r.version && it?.stage === 'material' ? 'materials' : stageAt(r); }
-  const nav = r ? await relHead('reel', id, REEL_STEPS, tab, `#/reel/${id}/`, `${r.num} · ${r.title}`) : '';
+  const nav = r ? await relHead('reel', id, REEL_STEPS, tab, `#/reel/${id}/`, `${r.num} · ${r.title}`, data) : '';
   title(r ? `${r.num} ${r.title}` : 'Новый выпуск');
   const head = nav || `<div class="chead"><div style="flex: 1; min-width: 200px"><div class="small muted"><a href="#/all">Выпуски</a> › рилс</div><h1 style="font-size: 20px">${r ? `${esc(r.num)} · ${esc(r.title)}` : 'Новый выпуск'}</h1></div>
       ${stages(r, tab)}<span id="dlTop" class="row" style="gap: 8px"></span></div>`;
@@ -3232,8 +3276,8 @@ function stagePublish(id, data) {
   // A master button per version that has one (RU v1, EN v2…), then the current copy and cover.
   const masterOf = (v) => v.files.filter((f) => f.kind === 'master').sort((a, b) => b.size - a.size)[0];
   const masters = data.versions.filter(isMaster);
-  if (cur) $('#dlTop').innerHTML = masters.map((v) => `<a class="btn primary" href="${masterOf(v).url}&dl=1">Скачать мастер ${esc(v.v)} ↓</a>`).join('') +
-    cur.files.filter((f) => ['copy', 'cover'].includes(f.kind)).map((f) => `<a class="btn" href="${f.url}&dl=1">${f.kind === 'cover' ? 'Обложка' : 'Видео ' + esc(cur.v)} ↓</a>`).join('');
+  if (cur) $('#dlTop').innerHTML = masters.map((v) => `<a class="btn" href="${masterOf(v).url}&dl=1" title="Мастер ${esc(v.v)}">Скачать${masters.length > 1 && v.variant ? ' ' + esc(v.variant) : ''} ↓</a>`).join('') +
+    cur.files.filter((f) => ['copy', 'cover'].includes(f.kind)).map((f) => `<a class="btn" href="${f.url}&dl=1">${f.kind === 'cover' ? 'Обложка' : 'Черновик'} ↓</a>`).join('');
   host.querySelectorAll('[data-pubmaster]').forEach((b) => (b.onclick = () => chatOf().say(`Собери мастер 1440p версии ${b.dataset.pubmaster} (без --draft, 1440×2560, CRF 15) из её снимка проекта versions/${b.dataset.pubmaster}/project-snapshot. Если снимка нет — восстанови эту версию по README (что в ней было) и сохранённым файлам проекта (например, тексты на другом языке) во временной копии project/, не трогая текущую версию. Скажи, когда будет готов.`, `Мастер ${b.dataset.pubmaster}`)));
   host.querySelectorAll('textarea.f').forEach((t, i) => (t.oninput = () => { host.querySelector(`[data-len="${i}"]`).textContent = t.value.length; }));
   $('#mkCaps')?.addEventListener('click', () => chatOf().say('Напиши подписи к этому рилсу для каждой площадки и проверку перед выкладкой в publish.json.', 'Написать подписи'));
@@ -5181,7 +5225,7 @@ async function renderVersions(id, data) {
   const prevOf = (v) => withVideo[withVideo.indexOf(v) + 1];
   const script = section(data.readme, 'Сценарий');
   const oldRv = $('#rv');
-  $('#dlTop').innerHTML = sel && mp4(sel) ? `<a class="btn primary" href="${mp4(sel).url}&dl=1">Скачать ${esc(sel.v)}${hasMaster(sel) ? ' · мастер' : ''}</a>` : '';
+  $('#dlTop').innerHTML = sel && mp4(sel) ? `<a class="btn" href="${mp4(sel).url}&dl=1" title="${esc(sel.v)}">Скачать ↓</a>` : '';
   const changes = (v) => edits.filter((x) => x.state === 'done' && x.forV === v.v).length;
   CUT[id] = data.cut?.clips && !data.cut.missing && data.cut.preview ? {...data.cut, clips: data.cut.clips.map((c) => ({...c})), changed: CUT[id]?.changed || data.cut.changed, sel: CUT[id]?.sel ?? -1} : null;
   let kPref = ''; try { kPref = localStorage.getItem('reels-cut:' + id) || ''; } catch {}
