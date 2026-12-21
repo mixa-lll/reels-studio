@@ -34,6 +34,7 @@ import {access as planAccess} from '../bot/plans.mjs';
 import {createSandbox, listSandboxes, removeSandbox} from '../bot/sandbox.mjs';
 import {telegramDigest} from '../bot/tgexport.mjs';
 import {cloudBytes, cloudConfig, fetchBack, offloadTrash} from '../bot/cloud.mjs';
+import {bankOf, bankState, bringBack, copyToBank, disks, makeBank, offload as bankOffload} from '../bot/disks.mjs';
 import {deviceName, deviceNode, relayBase} from '../bot/device.mjs';
 import * as sync from '../bot/sync.mjs';
 import {uptime} from 'node:os';
@@ -286,6 +287,38 @@ function nightly() {
     if (emptied) console.log(`storage ${p}: emptied ${Math.round(emptied / 1e6)} MB from the bin`);
     offload(p);
   }
+}
+
+// ---------- disks and the Bank (bot/disks.mjs) ----------
+// Copies to the Bank, moves off the Mac and back run one at a time in the background; the page
+// reads their progress from /api/storage.
+const BANKJOBS = new Map(); // `${p}/${reel}` → {action, total, done, file, error, at, end}
+let bankQueue = Promise.resolve();
+const BANK_DONE = {copy: 'скопировал на Банк', offload: 'убрал с Мака (копия на Банке)', back: 'вернул с Банка'};
+function bankRun(p, r, action, by) {
+  const k = `${p}/${r}`;
+  const st = {action, total: 0, done: 0, file: null, error: null, at: Date.now(), end: null, waiting: true};
+  BANKJOBS.set(k, st);
+  bankQueue = bankQueue.then(async () => {
+    st.waiting = false;
+    const dir = reelDir(p, r);
+    const disk = bankOf(disks());
+    const progress = (x) => Object.assign(st, x);
+    try {
+      if (!dir) throw new Error('Рилса нет');
+      if (action === 'copy') await copyToBank(dir, {disk, project: p, progress});
+      if (action === 'offload') {
+        if (jobOf(p, r)) throw new Error('Claude сейчас работает с этим рилсом');
+        // The sync lists the files first, so their absence is not taken for a deletion.
+        if (SYNC) await sync.manifest(dir);
+        await bankOffload(dir, {disk, project: p, progress});
+        if (SYNC) sync.markEvicted(dir);
+      }
+      if (action === 'back') { await bringBack(dir, {disk, project: p, progress}); if (SYNC) sync.unmarkEvictedReel(dir); }
+      log(by, `${BANK_DONE[action]}: «${r}»`);
+    } catch (e) { st.error = e.message; console.error('bank', r, e.message); }
+    st.end = Date.now();
+  });
 }
 
 const NIGHTLY = join(DATA, 'storage-nightly.txt');
@@ -1979,12 +2012,46 @@ createServer(async (req, res) => {
     return json(200, {});
   }
   if (req.method === 'GET' && url.pathname === '/api/storage') {
+    const dl = disks();
     const list = reels(p).map((r) => {
       const dir = join(studio, 'reels', r.id);
+      const job = BANKJOBS.get(`${p}/${r.id}`);
       return {id: r.id, title: r.title, num: r.num, versions: dirSize(join(dir, 'versions')), sources: dirSize(join(dir, 'sources')) + dirSize(join(dir, 'project')),
-        reclaim: reclaimable(p, r.id), reclaimLatest: reclaimable(p, r.id, 'latest'), trash: inTrash(dir), packed: isPacked(dir)};
+        reclaim: reclaimable(p, r.id), reclaimLatest: reclaimable(p, r.id, 'latest'), trash: inTrash(dir), packed: isPacked(dir),
+        updated: r.updated, thumb: r.thumb, bank: bankState(dir, dl), job: job && (!job.end || Date.now() - job.end < 60e3) ? job : null};
     }).sort((a, b) => b.versions + b.sources - a.versions - a.sources);
-    return json(200, {reels: list, inbox: dirSize(join(studio, 'inbox')), total: dirSize(realpathSync(studio)), reclaim: list.reduce((n, r) => n + r.reclaim, 0), trash: list.reduce((n, r) => n + r.trash, 0), policy: policy(), cloud: cloudConfig() ? {bytes: cloudBytes(studio)} : null});
+    return json(200, {reels: list, inbox: dirSize(join(studio, 'inbox')), total: dirSize(realpathSync(studio)), reclaim: list.reduce((n, r) => n + r.reclaim, 0), trash: list.reduce((n, r) => n + r.trash, 0), policy: policy(), cloud: cloudConfig() ? {bytes: cloudBytes(studio)} : null,
+      disks: dl.map(({name, total, free, mac, bank}) => ({name, total, free, mac: !!mac, bank: !!bank}))});
+  }
+  // A disk becomes the Bank: a marker file at its root (bot/disks.mjs).
+  if (req.method === 'POST' && url.pathname === '/api/disks/bank') {
+    if (!can('owner')) return json(403, {});
+    const {name} = await body(req);
+    const d = disks().find((x) => x.name === name && !x.mac);
+    if (!d) return json(404, {});
+    if (bankOf(disks()) && !d.bank) return json(409, {error: 'Банк уже есть — другой диск'});
+    try { makeBank(d.path); } catch (e) { return json(500, {error: `Не получилось записать на диск: ${e.message}`}); }
+    log(me.name, `сделал диск «${name}» Банком`);
+    return json(200, {});
+  }
+  // «На Банк», «Убрать с Мака», «Вернуть с Банка»; «На Банк» без рилса — все, у которых нет свежей копии.
+  if (req.method === 'POST' && url.pathname === '/api/bank') {
+    if (!can('owner')) return json(403, {});
+    const {reel, action} = await body(req);
+    if (!['copy', 'offload', 'back'].includes(action)) return json(400, {});
+    const dl = disks();
+    if (!bankOf(dl)) return json(409, {error: 'Подключи Банк'});
+    const busyNow = (r) => { const j = BANKJOBS.get(`${p}/${r}`); return j && !j.end; };
+    if (!reel && action === 'copy') {
+      const todo = reels(p).map((r) => r.id).filter((r) => { const b = bankState(join(studio, 'reels', r), dl); return !busyNow(r) && heldHere(p, r) && (!b.copied || b.changed); });
+      for (const r of todo) bankRun(p, r, 'copy', me.name);
+      return json(202, {queued: todo.length});
+    }
+    if (!reelDir(p, reel)) return json(404, {});
+    if (busyNow(reel)) return json(409, {error: 'С этим рилсом уже идёт копирование'});
+    if (action === 'offload' && !heldHere(p, reel)) return json(409, {error: 'Рилс сейчас на другом компьютере'});
+    bankRun(p, reel, action, me.name);
+    return json(202, {queued: 1});
   }
   if (req.method === 'POST' && url.pathname === '/api/policy') {
     if (!can('owner')) return json(403, {});
