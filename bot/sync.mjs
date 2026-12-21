@@ -72,10 +72,16 @@ const local = (projectDir, name) => join(projectDir, '.sync', name);
 
 // ---------- git ----------
 
+// Talking to GitHub can hang on a bad network, and the studio waits for this call: a transfer that
+// stalls (under 1 KB/s for 20 s) is dropped, and no network call runs longer than 2 minutes.
+const NET = new Set(['fetch', 'push', 'pull', 'clone', 'ls-remote']);
+export const NET_TIMEOUT = 120000;
 function git(dir, args, {who, raw = false} = {}) {
-  const env = {...process.env, GIT_TERMINAL_PROMPT: '0'};
+  const env = {...process.env, GIT_TERMINAL_PROMPT: '0', GIT_HTTP_LOW_SPEED_LIMIT: '1000', GIT_HTTP_LOW_SPEED_TIME: '20'};
   if (who) Object.assign(env, {GIT_AUTHOR_NAME: who, GIT_COMMITTER_NAME: who, GIT_AUTHOR_EMAIL: 'studio@reels.local', GIT_COMMITTER_EMAIL: 'studio@reels.local'});
-  const r = spawnSync('git', args, {cwd: dir, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
+  const net = NET.has(args.find((x) => !x.startsWith('-')));
+  const r = spawnSync('git', args, {cwd: dir, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...(net ? {timeout: NET_TIMEOUT, killSignal: 'SIGKILL'} : {})});
+  if (r.error?.code === 'ETIMEDOUT') return {ok: false, out: '', err: `нет ответа от сервера за ${NET_TIMEOUT / 60000} мин — попробую в следующий раз`};
   return {ok: r.status === 0, out: raw ? r.stdout || '' : (r.stdout || '').trim(), err: (r.stderr || '').trim()};
 }
 const must = (r, what) => { if (!r.ok) throw new Error(`git ${what}: ${r.err || r.out}`); return r.out; };
