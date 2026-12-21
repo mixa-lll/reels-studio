@@ -34,6 +34,7 @@ import {access as planAccess} from '../bot/plans.mjs';
 import {createSandbox, listSandboxes, removeSandbox} from '../bot/sandbox.mjs';
 import {telegramDigest} from '../bot/tgexport.mjs';
 import {cloudBytes, cloudConfig, fetchBack, offloadTrash} from '../bot/cloud.mjs';
+import {bankOf, bankState, bringBack, copyToBank, disks, makeBank, offload as bankOffload} from '../bot/disks.mjs';
 import {deviceName, deviceNode, relayBase} from '../bot/device.mjs';
 import * as sync from '../bot/sync.mjs';
 import {uptime} from 'node:os';
@@ -45,7 +46,8 @@ const BOT = process.env.REELS_BOT_ROOT || join(HERE, '..');
 // unreadable for this user, and the values then come from the service's environment.
 try { process.loadEnvFile(join(BOT, '.env')); } catch {}
 const PROJECTS = join(BOT, 'projects');
-const DATA = join(HERE, 'data');
+// Tests point it at a temp folder (test/branches.mjs): a real studio keeps its chats here.
+const DATA = process.env.REELS_WEB_DATA || join(HERE, 'data');
 const coverBuilds = new Set(); // reel+version while its cover designs render
 const CHATS = join(DATA, 'chats');
 // Every running turn gets its own folder for events.jsonl and status.txt (REELS_CHANNEL).
@@ -288,6 +290,38 @@ function nightly() {
   }
 }
 
+// ---------- disks and the Bank (bot/disks.mjs) ----------
+// Copies to the Bank, moves off the Mac and back run one at a time in the background; the page
+// reads their progress from /api/storage.
+const BANKJOBS = new Map(); // `${p}/${reel}` → {action, total, done, file, error, at, end}
+let bankQueue = Promise.resolve();
+const BANK_DONE = {copy: 'скопировал на Банк', offload: 'убрал с Мака (копия на Банке)', back: 'вернул с Банка'};
+function bankRun(p, r, action, by) {
+  const k = `${p}/${r}`;
+  const st = {action, total: 0, done: 0, file: null, error: null, at: Date.now(), end: null, waiting: true};
+  BANKJOBS.set(k, st);
+  bankQueue = bankQueue.then(async () => {
+    st.waiting = false;
+    const dir = reelDir(p, r);
+    const disk = bankOf(disks());
+    const progress = (x) => Object.assign(st, x);
+    try {
+      if (!dir) throw new Error('Рилса нет');
+      if (action === 'copy') await copyToBank(dir, {disk, project: p, progress});
+      if (action === 'offload') {
+        if (jobOf(p, r)) throw new Error('Claude сейчас работает с этим рилсом');
+        // The sync lists the files first, so their absence is not taken for a deletion.
+        if (SYNC) await sync.manifest(dir);
+        await bankOffload(dir, {disk, project: p, progress});
+        if (SYNC) sync.markEvicted(dir);
+      }
+      if (action === 'back') { await bringBack(dir, {disk, project: p, progress}); if (SYNC) sync.unmarkEvictedReel(dir); }
+      log(by, `${BANK_DONE[action]}: «${r}»`);
+    } catch (e) { st.error = e.message; console.error('bank', r, e.message); }
+    st.end = Date.now();
+  });
+}
+
 const NIGHTLY = join(DATA, 'storage-nightly.txt');
 const today = () => new Date().toLocaleDateString('sv');
 setInterval(() => {
@@ -370,6 +404,22 @@ const record = (p, k, msg) => { mkdirSync(join(CHATS, p), {recursive: true}); ap
 const history = (p, k) => read(chatFile(p, k, 'jsonl')).split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const chatMeta = (p, k) => readJson(chatFile(p, k, 'json'), {});
 const setChatMeta = (p, k, v) => { mkdirSync(join(CHATS, p), {recursive: true}); writeJson(chatFile(p, k, 'json'), {...chatMeta(p, k), ...v}); };
+// Branches: a reel's copy in another language (RU ⇄ EN) is a branch of the reel's chat, not a new
+// chat. It starts from the same Claude session (forked: the memory up to the split is shared) and
+// shows the messages before the split as «Общее»; each branch then talks on its own. The root
+// chat's meta keeps {label, branches: [keys]}, a branch's {branch: {from, label, upto}}.
+const branchRoot = (p, k) => chatMeta(p, k).branch?.from || k;
+function family(p, k) {
+  const root = branchRoot(p, k), rm = chatMeta(p, root);
+  if (!rm.branches?.length) return [];
+  return [{key: root, label: rm.label || 'RU'}, ...rm.branches.filter((b) => chatKey(b) && existsSync(chatFile(p, b, 'json'))).map((b) => ({key: b, label: chatMeta(p, b).branch?.label || b}))];
+}
+function branchOff(p, from, to, label) {
+  const root = branchRoot(p, from), rm = chatMeta(p, root);
+  const rootLabel = rm.label || (label === 'EN' ? 'RU' : 'EN');
+  setChatMeta(p, to, {branch: {from: root, label, upto: history(p, root).length}, ...(rm.session ? {session: rm.session, fork: true} : {})});
+  setChatMeta(p, root, {label: rootLabel, branches: [...new Set([...(rm.branches || []), to])]});
+}
 
 const onboardingDue = (studio) => {
   const settings = readJson(join(studio, 'settings.json'), {});
@@ -438,6 +488,8 @@ function preamble(p, k) {
     'Messages starting with a timecode like «0:11 —» are notes about that moment of the current version. ' +
     'Messages starting with «(cover generator, version vN)» come from the cover generator on «Готово» (web/cover.mjs): write the four texts to versions/<vN>/cover/texts.json exactly as the message says (headline lines at most 18 characters — the cover never shrinks a headline), reply in 1–2 lines; the page renders the designs itself. ' +
     'Comments for the next version live in `edits.json` (format in web/edits.mjs): [{"id","stage":"script|scenes|video","t":seconds,"text","quote"?,"scene"?,"shape"?:{"kind":"rect|brush|point|frame",…fractions of the frame},"hint"?:"blur|replace|trim|remove","state":"open|sent|done|note","forV":"v4","by"}]; they come from the page and from the mini app\'s editor. When you have built that version, set each sent comment to "done" and add "result": what you changed, in a few words — the page shows it as «что поменялось». Your own pre-build findings (faces, subtitles, consents) go there as "state":"note" with "by":"Claude".');
+  const fam = family(p, k);
+  if (fam.length > 1) lines.push(`THIS REEL IS ONE BRANCH OF A PAIR: this chat is branch ${fam.find((b) => b.key === k)?.label}; ${fam.filter((b) => b.key !== k).map((b) => `branch ${b.label} is reel \`${relative(BOT, join(studio, 'reels', b.key))}/\``).join(', ')}. Messages before the split are your shared memory. The branches share cutaways, graphics, music and the cover design; the spoken text, the presenter, the caption and the time are each branch's own. Work only in this reel's folder. When a change you made here is one the other branch shares and should repeat (a cutaway, a plate, music, the cover — not this language's text), end your reply with one line \`↪ <what to repeat, one short Russian sentence>\` (before the ⌨️ line if there is one); the page offers it in the other branch's chat.`);
   return lines.join('\n');
 }
 
@@ -463,7 +515,7 @@ function startTurn(p, k, text, send) {
     // A project may be a link to a folder outside the studio (My Gudauri → Рилсы/студия): Claude
     // resolves links, so that real folder must be allowed too or every write there is refused.
     ...(realProject(studio) ? ['--add-dir', realProject(studio)] : []),
-    ...(/^[\w-]{8,}$/.test(meta.session || '') ? ['--resume', meta.session] : [])];
+    ...(/^[\w-]{8,}$/.test(meta.session || '') ? ['--resume', meta.session, ...(meta.fork ? ['--fork-session'] : [])] : [])];
   const channel = join(CHANNELS, `${Date.now()}-${++channelSeq}`);
   mkdirSync(channel, {recursive: true});
   const EVENTS = join(channel, 'events.jsonl'), STATUS = join(channel, 'status.txt');
@@ -516,6 +568,12 @@ function startTurn(p, k, text, send) {
     // «⌨️ A | B | C» on the last line is the keyboard, as in the bot.
     let keys = [];
     out = out.replace(/\n?\s*⌨️\s*(.+)\s*$/u, (_, k2) => { keys = k2.split('|').map((x) => x.trim()).filter(Boolean); return ''; }).trim();
+    // «↪ …» is a change the other branches share: each of them gets it as an offer to repeat.
+    out = out.replace(/\n?\s*↪\s*(.+)\s*$/u, (_, t) => {
+      const fam = family(p, key), here = fam.find((b) => b.key === key);
+      for (const b of fam) if (b.key !== key) record(p, b.key, {from: 'bot', kind: 'offer', id: `${Date.now().toString(36)}-${b.key}`, src: here?.label || key, srcKey: key, text: t.trim()});
+      return '';
+    }).trim();
     const msg = {from: 'bot', kind: 'text', text: out.replace(/\s*NO_REPLY\s*$/, ''), keys, buttons: []};
     record(p, key, msg); send({msg}); replies++; lastText = out;
   };
@@ -528,7 +586,7 @@ function startTurn(p, k, text, send) {
       buf = buf.slice(i + 1);
       let ev;
       try { ev = JSON.parse(line); } catch { continue; }
-      if (ev.type === 'system' && ev.subtype === 'init') setChatMeta(p, key, {session: ev.session_id});
+      if (ev.type === 'system' && ev.subtype === 'init') setChatMeta(p, key, {session: ev.session_id, fork: false});
       if (ev.type === 'user' && ev.isReplay) taken++;
       if (ev.type === 'result') {
         result = ev;
@@ -1545,6 +1603,8 @@ createServer(async (req, res) => {
       saveItems(studioDir, data);
       changeItem(studioDir, item.id, {stage: b.mode === 'lang' ? 'build' : b.mode === 'material' ? 'material' : 'idea'}, {by: me.name});
     }
+    // Another language is a branch of the same chat: shared memory up to here, then its own talk.
+    if (b.mode === 'lang') branchOff(p, b.reel, made.id, /-en$/.test(made.id) ? 'EN' : 'RU');
     log(me.name, `сделал рилс «${made.id}» по образцу «${b.reel}» (${b.mode})`);
     return json(200, made);
   }
@@ -1803,7 +1863,10 @@ createServer(async (req, res) => {
     const k = url.searchParams.get('key');
     if (!chatKey(k)) return json(400, {});
     const busy = !!jobOf(p, k);
-    return json(200, {messages: history(p, k), busy, status: busy ? chatMeta(p, k).status || '' : ''});
+    const br = chatMeta(p, k).branch;
+    const fam = family(p, k);
+    return json(200, {messages: history(p, k), busy, status: busy ? chatMeta(p, k).status || '' : '', branches: fam.length > 1 ? fam : null,
+      shared: br ? {label: fam.find((b) => b.key === br.from)?.label || '', messages: history(p, br.from).slice(0, br.upto).filter((m) => m.kind !== 'offer' && m.kind !== 'offer-done')} : null});
   }
   if (req.method === 'POST' && url.pathname === '/api/chat') {
     if (!can('editor')) return json(403, {});
@@ -1840,11 +1903,22 @@ createServer(async (req, res) => {
     log(me.name, `остановил задачу${k ? ` в «${k}»` : ''}`);
     return json(200, {});
   }
+  // «Повторить» / «Не надо» under an offer from the other branch: the card closes for everyone.
+  if (req.method === 'POST' && url.pathname === '/api/chat/offer') {
+    if (!can('editor')) return json(403, {});
+    const {key: k, id, answer} = await body(req);
+    if (!chatKey(k) || typeof id !== 'string' || !history(p, k).some((m) => m.kind === 'offer' && m.id === id)) return json(400, {});
+    record(p, k, {from: 'me', kind: 'offer-done', id, answer: answer === 'yes' ? 'yes' : 'no', by: me.name});
+    return json(200, {});
+  }
   if (req.method === 'POST' && url.pathname === '/api/chat/reset') {
     if (!can('editor')) return json(403, {});
     const {key: k} = await body(req);
     if (!chatKey(k) || jobOf(p, k)) return json(400, {});
+    // A new chat keeps its place in the pair (the RU · EN switch), not the talk.
+    const {label, branches, branch} = chatMeta(p, k);
     for (const ext of ['jsonl', 'json']) rmSync(chatFile(p, k, ext), {force: true});
+    if (branches || branch) setChatMeta(p, k, {label, branches, branch: branch && {...branch, upto: 0}});
     return json(200, {});
   }
   // A source from this computer's disk, no upload (only when the browser is on it): macOS's file
@@ -1979,12 +2053,46 @@ createServer(async (req, res) => {
     return json(200, {});
   }
   if (req.method === 'GET' && url.pathname === '/api/storage') {
+    const dl = disks();
     const list = reels(p).map((r) => {
       const dir = join(studio, 'reels', r.id);
+      const job = BANKJOBS.get(`${p}/${r.id}`);
       return {id: r.id, title: r.title, num: r.num, versions: dirSize(join(dir, 'versions')), sources: dirSize(join(dir, 'sources')) + dirSize(join(dir, 'project')),
-        reclaim: reclaimable(p, r.id), reclaimLatest: reclaimable(p, r.id, 'latest'), trash: inTrash(dir), packed: isPacked(dir)};
+        reclaim: reclaimable(p, r.id), reclaimLatest: reclaimable(p, r.id, 'latest'), trash: inTrash(dir), packed: isPacked(dir),
+        updated: r.updated, thumb: r.thumb, bank: bankState(dir, dl), job: job && (!job.end || Date.now() - job.end < 60e3) ? job : null};
     }).sort((a, b) => b.versions + b.sources - a.versions - a.sources);
-    return json(200, {reels: list, inbox: dirSize(join(studio, 'inbox')), total: dirSize(realpathSync(studio)), reclaim: list.reduce((n, r) => n + r.reclaim, 0), trash: list.reduce((n, r) => n + r.trash, 0), policy: policy(), cloud: cloudConfig() ? {bytes: cloudBytes(studio)} : null});
+    return json(200, {reels: list, inbox: dirSize(join(studio, 'inbox')), total: dirSize(realpathSync(studio)), reclaim: list.reduce((n, r) => n + r.reclaim, 0), trash: list.reduce((n, r) => n + r.trash, 0), policy: policy(), cloud: cloudConfig() ? {bytes: cloudBytes(studio)} : null,
+      disks: dl.map(({name, total, free, mac, bank}) => ({name, total, free, mac: !!mac, bank: !!bank}))});
+  }
+  // A disk becomes the Bank: a marker file at its root (bot/disks.mjs).
+  if (req.method === 'POST' && url.pathname === '/api/disks/bank') {
+    if (!can('owner')) return json(403, {});
+    const {name} = await body(req);
+    const d = disks().find((x) => x.name === name && !x.mac);
+    if (!d) return json(404, {});
+    if (bankOf(disks()) && !d.bank) return json(409, {error: 'Банк уже есть — другой диск'});
+    try { makeBank(d.path); } catch (e) { return json(500, {error: `Не получилось записать на диск: ${e.message}`}); }
+    log(me.name, `сделал диск «${name}» Банком`);
+    return json(200, {});
+  }
+  // «На Банк», «Убрать с Мака», «Вернуть с Банка»; «На Банк» без рилса — все, у которых нет свежей копии.
+  if (req.method === 'POST' && url.pathname === '/api/bank') {
+    if (!can('owner')) return json(403, {});
+    const {reel, action} = await body(req);
+    if (!['copy', 'offload', 'back'].includes(action)) return json(400, {});
+    const dl = disks();
+    if (!bankOf(dl)) return json(409, {error: 'Подключи Банк'});
+    const busyNow = (r) => { const j = BANKJOBS.get(`${p}/${r}`); return j && !j.end; };
+    if (!reel && action === 'copy') {
+      const todo = reels(p).map((r) => r.id).filter((r) => { const b = bankState(join(studio, 'reels', r), dl); return !busyNow(r) && heldHere(p, r) && (!b.copied || b.changed); });
+      for (const r of todo) bankRun(p, r, 'copy', me.name);
+      return json(202, {queued: todo.length});
+    }
+    if (!reelDir(p, reel)) return json(404, {});
+    if (busyNow(reel)) return json(409, {error: 'С этим рилсом уже идёт копирование'});
+    if (action === 'offload' && !heldHere(p, reel)) return json(409, {error: 'Рилс сейчас на другом компьютере'});
+    bankRun(p, reel, action, me.name);
+    return json(202, {queued: 1});
   }
   if (req.method === 'POST' && url.pathname === '/api/policy') {
     if (!can('owner')) return json(403, {});
