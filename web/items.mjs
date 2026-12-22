@@ -166,7 +166,7 @@ export function syncItems(studio, {dry = false, now = Date.now()} = {}) {
 
   for (const item of data.items) {
     const d = derivedStage(item, src);
-    const gone = (item.ref?.kind === 'reel' || item.ref?.kind === 'post') && d === null;
+    const gone = item.ref?.kind === 'reel' ? !src.reels.some((x) => x.id === item.ref.id) : item.ref?.kind === 'post' && d === null;
     if (!!item.missing !== gone) { if (gone) item.missing = true; else delete item.missing; changed = true; }
     if (!d) continue;
     // «Вернуть в сборку» holds until a new version appears.

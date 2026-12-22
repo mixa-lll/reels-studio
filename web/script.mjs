@@ -2,7 +2,8 @@
 //   {blocks: [{id, role, text, ok?: true, alts?: [{label?, text}],
 //              takes?: [{file: name in sources/, good?, sec?}] — takes filmed in the prompter,
 //              look?: [{kind: 'frame'|'broll'|'gfx'|'text'|'sound', what, at?: words of the text it starts on,
-//                       tpl?: template of the project's style, have?: 'style'|'ready'|'shoot'|'new'}]}],
+//                       tpl?: template of the project's style, have?: 'style'|'ready'|'shoot'|'new',
+//                       file?: name in sources/ — the footage picked for it on «Материал»}]}],
 //    text?: {ok, by, at} — step «1 · Текст» approved, look?: {ok, by, at} — step «2 · Вид» approved}
 // A block is the unit of everything after it: one take in the prompter, one clip of cut.json, the words graphics hang on.
 // The page reorders, approves and takes a variant here; Claude writes the rest from the chat (instructions in server.mjs).
@@ -14,6 +15,9 @@ import {join} from 'node:path';
 const KINDS = ['frame', 'broll', 'gfx', 'text', 'sound'];
 const HAVE = ['style', 'ready', 'shoot', 'new'];
 const str = (v, n) => String(v ?? '').trim().slice(0, n);
+
+// A name inside sources/ (it may sit in a subfolder there), never a way out of it.
+const inSources = (n) => typeof n === 'string' && n.length > 0 && n.length < 300 && !n.startsWith('/') && !n.split('/').includes('..');
 
 const load = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const save = (f, data) => { writeFileSync(f + '.tmp', JSON.stringify(data, null, 1)); renameSync(f + '.tmp', f); };
@@ -28,17 +32,17 @@ function clean(s) {
     let id = str(b.id, 40).replace(/[^\w-]/g, '') || 'b' + randomBytes(3).toString('hex');
     while (seen.has(id)) id += 'x';
     seen.add(id);
-    const out = {id, role: str(b.role, 40), text: str(b.text, 4000)};
+    const out = {id, role: str(b.role, 60), text: str(b.text, 4000)};
     if (b.ok) out.ok = true;
     const alts = Array.isArray(b.alts) ? b.alts.filter((a) => a && str(a.text, 4000)).slice(0, 6).map((a) => ({...(a.label ? {label: str(a.label, 40)} : {}), text: str(a.text, 4000)})) : [];
     if (alts.length) out.alts = alts;
     const look = Array.isArray(b.look) ? b.look.filter((x) => x && str(x.what, 400)).slice(0, 12).map((x) => ({
       kind: KINDS.includes(x.kind) ? x.kind : 'gfx', what: str(x.what, 400),
       ...(str(x.at, 200) ? {at: str(x.at, 200)} : {}), ...(str(x.tpl, 60) ? {tpl: str(x.tpl, 60)} : {}),
-      ...(HAVE.includes(x.have) ? {have: x.have} : {}),
+      ...(HAVE.includes(x.have) ? {have: x.have} : {}), ...(inSources(x.file) ? {file: x.file} : {}),
     })) : [];
     if (look.length) out.look = look;
-    const takes = Array.isArray(b.takes) ? b.takes.filter((t) => t && /^[\w .()-]+$/.test(t.file || '')).slice(0, 30).map((t) => ({file: t.file, ...(t.good ? {good: true} : {}), ...(Number(t.sec) ? {sec: Math.round(Number(t.sec) * 10) / 10} : {})})) : [];
+    const takes = Array.isArray(b.takes) ? b.takes.filter((t) => t && /^[\p{L}\p{M}\w .()-]+$/u.test(t.file || '')).slice(0, 30).map((t) => ({file: t.file, ...(t.good ? {good: true} : {}), ...(Number(t.sec) ? {sec: Math.round(Number(t.sec) * 10) / 10} : {})})) : [];
     if (takes.length) out.takes = takes;
     return out;
   });
@@ -68,6 +72,7 @@ export function snapshot(dir) {
 
 /** Applies a page action; returns the new script for the page, or null for a bad request.
  *  {op: 'add', text, role?, after?} · {op: 'edit', id, text, role?} · {op: 'remove', id} · {op: 'shot', id, file, sec} · {op: 'good', id, file}
+ *  {op: 'footage', id, i: index in look, file} — the footage for a shot (no file: take it off)
  *  {op: 'order', ids} · {op: 'ok', ids, on} · {op: 'take', id, alt} · {op: 'step', step: 'text'|'look', on} · {op: 'undo'} */
 export function changeScript(dir, b, by) {
   const f = join(dir, 'script.json');
@@ -96,7 +101,7 @@ export function changeScript(dir, b, by) {
     x.text = alt.text;
     delete x.alts;
   } else if (b.op === 'add' && str(b.text, 4000)) {
-    const x = {id: 'b' + randomBytes(3).toString('hex'), role: str(b.role, 40), text: str(b.text, 4000)};
+    const x = {id: 'b' + randomBytes(3).toString('hex'), role: str(b.role, 60), text: str(b.text, 4000)};
     const i = s.blocks.findIndex((y) => y.id === b.after);
     s.blocks.splice(i < 0 ? s.blocks.length : i + 1, 0, x);
     delete s.text;
@@ -104,16 +109,20 @@ export function changeScript(dir, b, by) {
     const x = byId.get(b.id);
     if (x.text !== str(b.text, 4000)) { delete x.ok; delete x.alts; }
     x.text = str(b.text, 4000);
-    if (b.role !== undefined) x.role = str(b.role, 40);
+    if (b.role !== undefined) x.role = str(b.role, 60);
   } else if (b.op === 'remove' && byId.has(b.id) && s.blocks.length > 1) {
     s.blocks = s.blocks.filter((y) => y.id !== b.id);
-  } else if (b.op === 'shot' && byId.has(b.id) && /^[\w .()-]+$/.test(b.file || '')) {
+  } else if (b.op === 'shot' && byId.has(b.id) && /^[\p{L}\p{M}\w .()-]+$/u.test(b.file || '')) {
     const x = byId.get(b.id);
     x.takes = [...(x.takes || []), {file: b.file, sec: Number(b.sec) || 0}];
   } else if (b.op === 'good' && byId.has(b.id)) {
     const x = byId.get(b.id);
     if (!x.takes?.some((t) => t.file === b.file)) return null;
     for (const t of x.takes) { if (t.file === b.file && !t.good) t.good = true; else delete t.good; }
+  } else if (b.op === 'footage' && byId.get(b.id)?.look?.[Number(b.i)]) {
+    const x = byId.get(b.id).look[Number(b.i)];
+    if (b.file && !inSources(b.file)) return null;
+    if (b.file) { x.file = b.file; x.have = 'ready'; } else { delete x.file; x.have = 'shoot'; }
   } else if (b.op === 'step' && ['text', 'look'].includes(b.step)) {
     if (b.on === false) delete s[b.step];
     else {
@@ -121,7 +130,7 @@ export function changeScript(dir, b, by) {
       if (b.step === 'text') for (const x of s.blocks) { x.ok = true; delete x.alts; }
     }
   } else return null;
-  if (!['shot', 'good'].includes(b.op)) snapshot(dir);
+  if (!['shot', 'good', 'footage'].includes(b.op)) snapshot(dir);
   save(f, s);
   return readScript(dir);
 }

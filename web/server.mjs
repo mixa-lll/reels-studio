@@ -474,16 +474,16 @@ function preamble(p, k) {
     lines.push(`THIS CHAT is about post \`${relative(BOT, dir)}/\` only (a ${post.kind === 'carousel' ? 'carousel' : post.kind === 'photo' ? 'post with a photo' : 'text post'}); follow POSTS.md. Everything the page shows lives in its \`post.json\` — edit that file (keep its other fields) and the page redraws. Photos people brought are in \`sources/\`; the page crops them and draws the slides itself.`);
   }
   else lines.push(`THIS CHAT is about reel \`${relative(BOT, join(studio, 'reels', k))}/\` only; read its README.md first. Other reels have their own chats: if the owner asks about another one, tell them to open it on the page.`,
-    'The page shows the reel in four stages (Сценарий, Материалы, Монтаж, Выкладка) from two optional files in the reel folder; keep them current when the script, materials or captions change. ' +
+    'The page shows the reel in five steps (Тезисы, Текст, Материал, Правка, Обложка); part of it comes from two optional files in the reel folder; keep them current when the script, materials or captions change. ' +
     '`scenes.json`: [{"t":"0:00","name":"Хук","screen":"what is on screen","text":"text on screen","sound":"…","need":"what material it needs","have":"what file covers it","status":"готово|нужно|переснять"}]. ' +
     '`publish.json`: {"captions":[{"platform":"Instagram RU","account":"@…","text":"caption"}],"checks":[{"ok":true,"text":"…"}]}. ' +
     'The text of the reel is written by meaning blocks in `script.json` (format at the top of web/script.mjs), stage «Идея», its steps «2 · Текст» and «3 · Вид» (step 1 is the idea itself). ' +
-    'A block is one thought of 1–3 spoken sentences (hook, each point, the turn, the call): it becomes one take in the prompter, one clip of cut.json and the words graphics hang on. Roles are short Russian nouns (Хук, Карта, Цены, Призыв). ' +
+    'A block is one thought of 1–3 spoken sentences (hook, each point, the turn, the call): it becomes one take in the prompter, one clip of cut.json and the words graphics hang on. "role" is the thesis of the block in 2–6 words, in the language of the reel («Очередь в 9:20 — 25 минут», «Обойти: Soliko рядом»): the step «Тезисы» lists the roles, so together they must read as the story of the reel. Before there is a text, theses live one per line in idea.flow of this reel\'s item in items.json (the item whose ref.id is this reel). ' +
     'For a new reel whose idea is taken, or when the owner asks to lay out the text, write script.json first (the README «Сценарий» section stays a short summary). ' +
     'A block may carry "takes" (files in sources/ the owner filmed in the studio prompter, one block per take; "good": true is the one they picked): cut from them, the good one first; never remove "takes". ' +
     'Messages starting with «(about blocks …)» or «(about the words «…» of block …)» are about exactly those blocks: change only them, keep the ids, never touch other blocks. A block with "ok": true is approved — leave it unless the message is about it. ' +
     'When asked for variants, put 2–3 in that block\'s "alts" ([{"label":"боль","text":"…"}]) and keep "text" as it is; the page shows them under the block with «Взять». Reordering is moving blocks in the array. Say in 1–2 lines what changed, never «было → стало» walls: the page shows the text itself. ' +
-    'Step «3 · Вид» (only after "text":{"ok":true}): for every block fill "look" — what is on screen while it is said: frame (who and how), broll (a cutaway to film: name it so it can go to the shot list), gfx (graphics), text (text on screen), sound; "at" = the exact words of the block it starts on, "tpl" = the template of the project style it uses, "have" = style (exists in the style), ready (the file is there), shoot (still to film), new (not in the style yet). Take looks from the project design system first. ' +
+    'Step «3 · Вид» (only after "text":{"ok":true}): for every block fill "look" — what is on screen while it is said: frame (who and how), broll (a cutaway to film: name it so it can go to the shot list), gfx (graphics), text (text on screen), sound; "at" = the exact words of the block it starts on, "tpl" = the template of the project style it uses, "have" = style (exists in the style), ready (the file is there; "file" = its name in sources/), shoot (still to film), new (not in the style yet). Take looks from the project design system first. ' +
     'Later, in «Монтаж» and «Графика», build from it: one clip per block in its order, graphics on the "at" words; if the text changes after «Вид» is approved, update that block\'s look too. ' +
     'Messages starting with a timecode like «0:11 —» are notes about that moment of the current version. ' +
     'Messages starting with «(cover generator, version vN)» come from the cover generator on «Готово» (web/cover.mjs): write the four texts to versions/<vN>/cover/texts.json exactly as the message says (headline lines at most 18 characters — the cover never shrinks a headline), reply in 1–2 lines; the page renders the designs itself. ' +
@@ -858,8 +858,10 @@ createServer(async (req, res) => {
     return go('/', cookie(req, newSession(person.id, req)));
   }
 
-  // The Telegram mini app signs its own requests (web/app.mjs), no session needed.
+  // The reel's five steps (web/steps.js, steps.css), used by index.html.
+  if (req.method === 'GET' && ['/steps.js', '/steps.css'].includes(url.pathname)) { res.writeHead(200, {'content-type': `text/${url.pathname.endsWith('js') ? 'javascript' : 'css'}; charset=utf-8`, 'cache-control': 'no-cache'}); return res.end(readFileSync(join(HERE, url.pathname.slice(1)))); }
   if (req.method === 'GET' && url.pathname === '/preview.js') { res.writeHead(200, {'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache'}); return res.end(readFileSync(join(HERE, 'preview.js'))); }
+  // The Telegram mini app signs its own requests (web/app.mjs), no session needed.
   if (url.pathname === '/app' || url.pathname.startsWith('/api/app/') || url.pathname.startsWith('/app/take/') || url.pathname === '/app/v') return miniApp(req, res, url);
 
   // A direct download (web/dllink.mjs): the signed link is the permission, no session needed.
@@ -2041,9 +2043,32 @@ createServer(async (req, res) => {
     if (reel) {
       const dir = reelDir(p, reel);
       if (!dir) return json(404, {});
-      return json(200, {sources: listFiles(join(dir, 'sources')), results: listFiles(join(dir, 'versions'))});
+      // Where each file lies: this Mac, the Bank, or both; a file moved off to the Bank is listed without a url.
+      const st = readJson(join(dir, 'storage.json'), {}), sources = listFiles(join(dir, 'sources'));
+      for (const f of sources) f.place = st.bank && f.at <= st.bank.at ? 'both' : 'mac';
+      const away = (st.offloaded?.files || []).filter((x) => x.startsWith('sources/') && !existsSync(join(dir, x)))
+        .map((x) => ({name: x.slice(8), kind: /\.(mp4|mov|webm|m4v)$/i.test(x) ? 'video' : /\.(png|jpe?g|webp|gif|heic)$/i.test(x) ? 'image' : 'file', place: 'bank', url: null}));
+      return json(200, {sources: [...sources, ...away], results: listFiles(join(dir, 'versions'))});
     }
     return json(200, {inbox: listFiles(join(studio, 'inbox')).filter((f) => f.name !== 'history.md')});
+  }
+  // «Всё Отснятое»: the videos and photos of every reel of the project, newest first; «взять» clones one into this reel.
+  if (req.method === 'GET' && url.pathname === '/api/footage') {
+    const all = reels(p).flatMap((r) => listFiles(join(studio, 'reels', r.id, 'sources')).filter((f) => ['video', 'image'].includes(f.kind)).map((f) => ({...f, reel: r.id, title: r.title})));
+    return json(200, {files: all.sort((a, b) => b.at - a.at).slice(0, 400), total: all.length});
+  }
+  if (req.method === 'POST' && url.pathname === '/api/footage/take') {
+    if (!can('editor')) return json(403, {});
+    const {reel, from, name} = await body(req);
+    const dir = reelDir(p, reel), src = reelDir(p, from);
+    const f = src && existsSync(join(src, 'sources')) && mediaPath(join(src, 'sources', name || ''));
+    if (!dir || !f || !f.startsWith(realpathSync(join(src, 'sources')) + '/')) return json(404, {});
+    mkdirSync(join(dir, 'sources'), {recursive: true});
+    const to = uniquePath(join(dir, 'sources'), cleanName(f));
+    // cp -c clones on this disk: the footage in two reels takes the space of one.
+    try { if (spawnSync('cp', ['-c', f, to]).status !== 0) copyFileSync(f, to); } catch (e) { return json(500, {error: e.code === 'ENOSPC' ? 'на диске нет места' : e.message}); }
+    log(me.name, `взял ${basename(to)} из рилса ${from} в рилс ${reel}`);
+    return json(200, {name: basename(to), url: mediaUrl(to)});
   }
   if (req.method === 'POST' && url.pathname === '/api/files/delete') {
     if (!can('editor')) return json(403, {});
