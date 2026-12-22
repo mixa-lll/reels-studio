@@ -22,7 +22,7 @@ import {readKit} from './dskit.mjs';
 import {fpsOf, joinArgs, snapClips, voiceOf as voiceFileOf} from '../scripts/join.mjs';
 import {firstCut, footageOf, takesOf} from '../scripts/takes.mjs';
 import {micSync} from '../scripts/micsync.mjs';
-import {accountOf, addToken, igDir, listAccounts, match, readProfile, refreshSafe, refreshTokens, setTokenFile, shortcodeTime, tokenAccounts, tokenFor, typical, writeProfile} from './instagram.mjs';
+import {accountOf, addToken, igDir, listAccounts, match, readProfile, refreshSafe, refreshTokens, setTokenFile, shortcodeOf, shortcodeTime, tokenAccounts, tokenFor, typical, writeProfile} from './instagram.mjs';
 import {listPosts, newPost, postDir, postFiles, processPhoto, readPost, renderSlides, savePost, TEMPLATES} from './posts.mjs';
 import {appendFileSync, closeSync, copyFileSync, cpSync, createReadStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statfsSync, statSync, writeFileSync} from 'node:fs';
 import {basename, dirname, extname, join, relative, resolve} from 'node:path';
@@ -1328,7 +1328,11 @@ createServer(async (req, res) => {
     const thumbs = {};
     for (const r of reels(p)) thumbs['reel:' + r.id] = r.thumb;
     for (const x of listPosts(studio, mediaUrl)) thumbs['post:' + x.id] = x.thumb;
-    const items = data.items.map((x) => ({...x, need: needOf(x, src), thumb: x.ref ? thumbs[`${x.ref.kind}:${x.ref.id}`] || null : null}));
+    // What came out shows its real cover from Instagram (web/instagram.mjs saves every one).
+    const igCover = new Map();
+    for (const a of listAccounts(studio)) for (const m of a.media) if (m.thumb && existsSync(join(igDir(studio, a.account), m.thumb))) igCover.set(m.code, mediaUrl(join(igDir(studio, a.account), m.thumb)));
+    const coverOf = (x) => (x.published || []).map((y) => igCover.get(shortcodeOf(y.url))).find(Boolean);
+    const items = data.items.map((x) => ({...x, need: needOf(x, src), thumb: coverOf(x) || (x.ref ? thumbs[`${x.ref.kind}:${x.ref.id}`] || null : null)}));
     const rubrics = (readJson(join(studio, 'strategy.json'), {}).rubrics || []).map((r) => ({id: r.id, name: r.name, color: r.color, about: r.about || '', format: r.format || '', day: r.day || '', share: r.share || 0, template: r.template || null}));
     return json(200, {items, rubrics});
   }
